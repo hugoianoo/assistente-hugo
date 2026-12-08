@@ -258,3 +258,45 @@ Future<void> apagarComDesfazer(BuildContext context, String id) async {
   if (!context.mounted || antigo == null) return;
   aviso(context, 'Apagado.', desfazer: () => Dados.i.salvar(id, antigo));
 }
+
+/// Faz o filho piscar (usado nos alertas de choque de horário).
+class Piscar extends StatefulWidget {
+  final Widget child;
+  const Piscar({super.key, required this.child});
+  @override
+  State<Piscar> createState() => _PiscarState();
+}
+
+class _PiscarState extends State<Piscar> with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 650))..repeat(reverse: true);
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      FadeTransition(opacity: Tween(begin: 0.25, end: 1.0).animate(_c), child: widget.child);
+}
+
+/// Cor do choque: amarelo (pessoal × trabalho) ou vermelho (trabalho × trabalho).
+Color corDoChoque(int nivel) => nivel >= 2 ? Cores.vermelho : Cores.amarelo;
+
+/// Ícone de alerta piscando, com a cor do choque.
+class AlertaChoque extends StatelessWidget {
+  final int nivel;
+  final double tamanho;
+  const AlertaChoque(this.nivel, {super.key, this.tamanho = 20});
+  @override
+  Widget build(BuildContext context) => nivel == 0
+      ? const SizedBox.shrink()
+      : Piscar(child: Icon(Icons.warning_amber_rounded, size: tamanho, color: corDoChoque(nivel)));
+}
+
+/// Texto curto dizendo com o que o item bate. Ex.: "Bate com: Vintage (21:00)".
+String textoChoque(List<Item> com) => 'Bate com: ${com.map((o) {
+      final h = o.hora;
+      return h.isNotEmpty ? '${o.titulo} ($h)' : o.titulo;
+    }).join(', ')}';

@@ -105,8 +105,12 @@ class TelaAgenda extends StatelessWidget {
             if (e.tipo == Tipo.trabalho) 'Trabalho',
             if (e.dataFim != e.data) _periodo(e),
             if (e.tipo == Tipo.trabalho && e.txt('local').isNotEmpty) e.txt('local'),
+            if (Dados.i.choque(e).$1 > 0) textoChoque(Dados.i.choque(e).$2),
           ].join(' · '),
-          direita: e.tipo == Tipo.trabalho ? const _EtiquetaTrabalho() : null,
+          direita: Row(mainAxisSize: MainAxisSize.min, children: [
+            AlertaChoque(Dados.i.choque(e).$1),
+            if (e.tipo == Tipo.trabalho) ...[const SizedBox(width: 8), const _EtiquetaTrabalho()],
+          ]),
           onTap: () => abrirItem(context, e),
         ),
     ]);
@@ -124,6 +128,7 @@ class _Dia extends StatelessWidget {
     final fora = d.month != nav.mes.month;
     final ehHoje = ds == hoje();
     final sel = ds == nav.dia;
+    final choque = Dados.i.choqueDoDia(its);
     return Opacity(
       opacity: fora ? .35 : 1,
       child: Padding(
@@ -132,7 +137,8 @@ class _Dia extends StatelessWidget {
           color: Cores.cartao,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
-            side: BorderSide(color: sel ? Cores.destaque : Colors.transparent),
+            side: BorderSide(
+                color: sel ? Cores.destaque : (choque > 0 ? corDoChoque(choque).withValues(alpha: 0.7) : Colors.transparent)),
           ),
           child: InkWell(
             borderRadius: BorderRadius.circular(10),
@@ -142,14 +148,18 @@ class _Dia extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.all(5),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Container(
-                    width: 24,
-                    height: 24,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: ehHoje ? Cores.destaque : null, shape: BoxShape.circle),
-                    child: Text('${d.day}',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ehHoje ? Cores.lateral : null)),
-                  ),
+                  Row(children: [
+                    Container(
+                      width: 24,
+                      height: 24,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(color: ehHoje ? Cores.destaque : null, shape: BoxShape.circle),
+                      child: Text('${d.day}',
+                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ehHoje ? Cores.lateral : null)),
+                    ),
+                    const Spacer(),
+                    AlertaChoque(choque, tamanho: estreito ? 13 : 16),
+                  ]),
                   const SizedBox(height: 3),
                   if (estreito)
                     Wrap(spacing: 3, runSpacing: 3, children: [
@@ -326,7 +336,10 @@ class TelaTrabalho extends StatelessWidget {
               for (final j in dj)
                 InkWell(
                   onTap: () => detalheTrabalho(context, j.id),
-                  child: _Chip('${j.hora.isNotEmpty ? '${j.hora} ' : ''}${j.titulo}', true),
+                  child: Row(children: [
+                    Expanded(child: _Chip('${j.hora.isNotEmpty ? '${j.hora} ' : ''}${j.titulo}', true)),
+                    AlertaChoque(Dados.i.choque(j).$1, tamanho: 16),
+                  ]),
                 ),
             ];
       return Container(
@@ -370,7 +383,11 @@ class TelaTrabalho extends StatelessWidget {
             horarioTrabalho(j),
             if (j.txt('local').isNotEmpty) j.txt('local'),
           ].where((e) => e.isNotEmpty).join(' · '),
-          direita: Valor(j.valor('cobrado'), Cores.verde),
+          direita: Row(mainAxisSize: MainAxisSize.min, children: [
+            AlertaChoque(Dados.i.choque(j).$1),
+            const SizedBox(width: 8),
+            Valor(j.valor('cobrado'), Cores.verde),
+          ]),
           onTap: () => detalheTrabalho(context, j.id),
         ),
     ]);

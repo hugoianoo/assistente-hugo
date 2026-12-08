@@ -118,6 +118,55 @@ class Dados extends ChangeNotifier {
     return ResumoTrabalho(js, gs, rec, fr, ga);
   }
 
+  // ---------- choques de horário ----------
+  /// Início e fim de um compromisso ou trabalho, para ver se bate com outro.
+  /// Sem hora: o dia inteiro. Com hora de início e sem hora de fim: 1 hora.
+  static (DateTime, DateTime) periodo(Item e) {
+    DateTime quando(String dia, String hora, {bool fimDoDia = false}) {
+      final d = dataDe(dia);
+      final p = hora.split(':');
+      if (hora.isEmpty || p.length < 2) return fimDoDia ? DateTime(d.year, d.month, d.day + 1) : d;
+      return DateTime(d.year, d.month, d.day, int.tryParse(p[0]) ?? 0, int.tryParse(p[1]) ?? 0);
+    }
+
+    final ini = quando(e.data, e.hora);
+    final fimHora = e.txt('fim');
+    var fim = fimHora.isNotEmpty
+        ? quando(e.dataFim, fimHora)
+        : (e.hora.isNotEmpty && e.dataFim == e.data ? ini.add(const Duration(hours: 1)) : quando(e.dataFim, '', fimDoDia: true));
+    if (!fim.isAfter(ini)) fim = ini.add(const Duration(hours: 1));
+    return (ini, fim);
+  }
+
+  /// Nível de choque mais alto entre os itens de um dia.
+  int choqueDoDia(List<Item> doDia) =>
+      doDia.fold(0, (m, e) { final n = choque(e).$1; return n > m ? n : m; });
+
+  /// Choque de um item: 0 = nenhum, 1 = amarelo (pessoal × trabalho), 2 = vermelho (trabalho × trabalho).
+  /// Também devolve com o que ele bate.
+  (int, List<Item>) choque(Item e) => choqueEntre(e, [...doTipo(Tipo.trabalho), ...doTipo(Tipo.compromisso)]);
+
+  static (int, List<Item>) choqueEntre(Item e, Iterable<Item> todos) {
+    if (e.tipo != Tipo.trabalho && e.tipo != Tipo.compromisso) return (0, const []);
+    final (a1, a2) = periodo(e);
+    var nivel = 0;
+    final com = <Item>[];
+    for (final o in todos) {
+      if (o.tipo != Tipo.trabalho && o.tipo != Tipo.compromisso) continue;
+      if (o.id == e.id) continue;
+      if (e.tipo != Tipo.trabalho && o.tipo != Tipo.trabalho) continue; // pessoal × pessoal não conta
+      final (b1, b2) = periodo(o);
+      // bate no horário ou fica com menos de 1 hora entre um e outro
+      const folga = Duration(hours: 1);
+      if (a1.isBefore(b2.add(folga)) && b1.isBefore(a2.add(folga))) {
+        com.add(o);
+        final n = e.tipo == Tipo.trabalho && o.tipo == Tipo.trabalho ? 2 : 1;
+        if (n > nivel) nivel = n;
+      }
+    }
+    return (nivel, com);
+  }
+
   static int porData(Item a, Item b) => (a.data + a.hora).compareTo(b.data + b.hora);
 }
 

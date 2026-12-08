@@ -97,7 +97,37 @@ Future<void> editar(BuildContext context, String tipo, {String? id, Map<String, 
     d['semana'] = dia.isNotEmpty ? iso(segunda(dataDe(dia))) : (d['semana'] ?? iso(segunda(DateTime.now())));
     d['criado'] ??= DateTime.now().millisecondsSinceEpoch;
   }
-  await Dados.i.salvar(id, d);
+  final novoId = id ?? Dados.novoId();
+  await Dados.i.salvar(novoId, d);
+  if (!context.mounted) return;
+  final item = Dados.i.pegar(novoId);
+  if (item != null) await avisarChoque(context, item);
+}
+
+/// Depois de salvar: se bater com outro horário, mostra o alerta piscando.
+Future<void> avisarChoque(BuildContext context, Item item) async {
+  final (nivel, com) = Dados.i.choque(item);
+  if (nivel == 0) return;
+  final cor = corDoChoque(nivel);
+  await showDialog(
+    context: context,
+    builder: (c) => AlertDialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24), side: BorderSide(color: cor, width: 1.5)),
+      title: Row(children: [
+        AlertaChoque(nivel, tamanho: 30),
+        const SizedBox(width: 10),
+        Expanded(child: Text(nivel >= 2 ? 'Choque de trabalhos!' : 'Choque com a agenda pessoal', style: TextStyle(color: cor))),
+      ]),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(nivel >= 2
+            ? 'Este trabalho bate com outro trabalho, ou tem menos de 1 hora entre eles. Veja com os clientes como resolver.'
+            : 'Um compromisso pessoal bate com um trabalho, ou tem menos de 1 hora entre eles. Talvez dê para mudar o compromisso.'),
+        const SizedBox(height: 12),
+        Text(textoChoque(com), style: const TextStyle(fontWeight: FontWeight.w600)),
+      ]),
+      actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Entendi'))],
+    ),
+  );
 }
 
 class _Formulario extends StatefulWidget {
