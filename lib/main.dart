@@ -35,7 +35,13 @@ Future<void> main() async {
 
 /// Mac e Windows: janela com fundo translúcido e desfocado.
 Future<void> _janelaTranslucida() async {
-  if (kIsWeb || !(Platform.isMacOS || Platform.isWindows)) return;
+  if (kIsWeb) return;
+  if (Platform.isAndroid) {
+    // Android: o tema da janela já mostra o papel de parede desfocado.
+    janelaTranslucida = true;
+    return;
+  }
+  if (!(Platform.isMacOS || Platform.isWindows)) return;
   try {
     await Window.initialize();
     if (Platform.isMacOS) {
@@ -158,7 +164,7 @@ class _PrincipalState extends State<Principal> {
       return Scaffold(
         body: conteudo,
         bottomNavigationBar: NavigationBar(
-          backgroundColor: Cores.lateral,
+          backgroundColor: janelaTranslucida ? Cores.lateral.withValues(alpha: 0.7) : Cores.lateral,
           indicatorColor: Cores.destaque.withValues(alpha: 0.18),
           height: 68,
           selectedIndex: _tela,
