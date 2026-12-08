@@ -197,7 +197,7 @@ class _PrincipalState extends State<Principal> {
           indicatorColor: Cores.destaque.withValues(alpha: 0.18),
           height: 68,
           selectedIndex: _tela,
-          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+          labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
           onDestinationSelected: (i) => setState(() => _tela = i),
           destinations: [
             for (final m in _menu)
