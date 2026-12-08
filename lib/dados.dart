@@ -15,6 +15,7 @@ class Tipo {
   static const gastoTrabalho = 'wexp';
   static const gastoPessoal = 'pexp';
   static const recebimento = 'pinc';
+  static const nota = 'nota';
 }
 
 /// Um registro qualquer: compromisso, tarefa, trabalho, gasto ou recebimento.

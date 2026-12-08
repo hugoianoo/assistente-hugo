@@ -36,6 +36,12 @@ Source: "..\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: ignore
 Name: "{group}\Assistente"; Filename: "{app}\Assistente.exe"
 Name: "{userdesktop}\Assistente"; Filename: "{app}\Assistente.exe"; Tasks: atalho
 
+; O widget abre sozinho quando o computador liga.
+[Registry]
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "AssistenteWidget"; ValueData: """{app}\Assistente.exe"" --widget"; Flags: uninsdeletevalue
+
 [Run]
 Filename: "{app}\Assistente.exe"; Description: "Abrir o Assistente"; Flags: nowait postinstall
+Filename: "{app}\Assistente.exe"; Parameters: "--widget"; Description: "Abrir o widget"; Flags: nowait postinstall
 Filename: "{app}\Assistente.exe"; Flags: nowait; Check: WizardSilent
+Filename: "{app}\Assistente.exe"; Parameters: "--widget"; Flags: nowait; Check: WizardSilent

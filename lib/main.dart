@@ -19,12 +19,21 @@ import 'login.dart';
 import 'telas.dart';
 import 'tema.dart';
 import 'voz.dart';
+import 'widget.dart';
 
-Future<void> main() async {
+/// true quando o app abre como widget (janelinha no canto da tela).
+bool modoWidget = false;
+
+Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
+  modoWidget = args.contains('--widget') && !kIsWeb && (Platform.isMacOS || Platform.isWindows);
   await initializeDateFormatting('pt_BR');
+  if (modoWidget) await prepararJanelaWidget();
   await _janelaTranslucida();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  // O widget roda ao lado do app: sem cache em disco, para os dois não brigarem pelo mesmo arquivo.
+  if (modoWidget) FirebaseFirestore.instance.settings = const Settings(persistenceEnabled: false);
+  if (!kIsWeb && (Platform.isMacOS || Platform.isWindows)) iniciarAoLigar();
   // Só para testes no computador: usa um Firebase local, sem tocar nos dados reais.
   if (const bool.fromEnvironment('EMULADOR')) {
     await FirebaseAuth.instance.useAuthEmulator('localhost', 9099);
@@ -80,8 +89,10 @@ class AssistenteApp extends StatelessWidget {
             }
             if (s.data == null) {
               Dados.i.parar();
+              if (modoWidget) return const WidgetSemConta();
               return const TelaLogin();
             }
+            if (modoWidget) return TelaWidget(key: ValueKey(s.data!.uid));
             return Principal(key: ValueKey(s.data!.uid));
           },
         ),
@@ -273,6 +284,10 @@ class _Conta extends StatelessWidget {
       await FirebaseAuth.instance.signOut();
       return;
     }
+    if (v == 'widget') {
+      await abrirWidget();
+      return;
+    }
     if (v == 'atualizar') {
       final nova = await Atualizador.i.verificar();
       if (!context.mounted) return;
@@ -299,6 +314,8 @@ class _Conta extends StatelessWidget {
             value: 'atualizar',
             child: Text('Procurar atualização${Atualizador.versao > 0 ? ' (versão ${Atualizador.versao})' : ''}'),
           ),
+        if (!kIsWeb && (Platform.isMacOS || Platform.isWindows))
+          const PopupMenuItem(value: 'widget', child: Text('Abrir o widget')),
         const PopupMenuItem(value: 'sair', child: Text('Sair da conta')),
       ],
       child: compacto
@@ -364,7 +381,9 @@ class BarraComando extends StatefulWidget {
   final void Function(String tipo, Map<String, dynamic> campos) aoEntender;
   /// Na tela de Tarefas, o que não for trabalho ou gasto vira tarefa.
   final bool Function() naTelaTarefas;
-  const BarraComando({super.key, required this.aoEntender, required this.naTelaTarefas});
+  /// Versão menor, para o widget.
+  final bool compacta;
+  const BarraComando({super.key, required this.aoEntender, required this.naTelaTarefas, this.compacta = false});
   @override
   State<BarraComando> createState() => _BarraComandoState();
 }
@@ -441,13 +460,14 @@ class _BarraComandoState extends State<BarraComando> {
             child: TextField(
               controller: _c,
               onSubmitted: (_) => _executar(),
-              decoration: const InputDecoration(
-                hintText: 'Fale ou escreva: coloque na agenda cortar o cabelo quarta às 10h',
+              style: widget.compacta ? const TextStyle(fontSize: 13) : null,
+              decoration: InputDecoration(
+                hintText: widget.compacta ? 'Fale ou escreva…' : 'Fale ou escreva: coloque na agenda cortar o cabelo quarta às 10h',
                 filled: false,
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
-                contentPadding: EdgeInsets.symmetric(horizontal: 10),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 10),
               ),
             ),
           ),
@@ -456,9 +476,16 @@ class _BarraComandoState extends State<BarraComando> {
             fundo: _ouvindo ? Cores.vermelho : Cores.cartao2,
             dica: _ouvindo ? 'Parar' : 'Falar',
             onTap: _microfone,
+            lado: widget.compacta ? 36 : 44,
           ),
-          const SizedBox(width: 8),
-          _BotaoRedondo(icone: Icons.arrow_upward_rounded, fundo: Cores.destaque, cor: Cores.lateral, dica: 'Enviar', onTap: _executar),
+          SizedBox(width: widget.compacta ? 6 : 8),
+          _BotaoRedondo(
+              icone: Icons.arrow_upward_rounded,
+              fundo: Cores.destaque,
+              cor: Cores.lateral,
+              dica: 'Enviar',
+              onTap: _executar,
+              lado: widget.compacta ? 36 : 44),
         ]),
       );
 }
@@ -469,7 +496,9 @@ class _BotaoRedondo extends StatelessWidget {
   final Color? cor;
   final String dica;
   final VoidCallback onTap;
-  const _BotaoRedondo({required this.icone, required this.fundo, this.cor, required this.dica, required this.onTap});
+  final double lado;
+  const _BotaoRedondo(
+      {required this.icone, required this.fundo, this.cor, required this.dica, required this.onTap, this.lado = 44});
   @override
   Widget build(BuildContext context) => Tooltip(
         message: dica,
@@ -479,7 +508,7 @@ class _BotaoRedondo extends StatelessWidget {
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: onTap,
-            child: SizedBox(width: 44, height: 44, child: Icon(icone, size: 20, color: cor)),
+            child: SizedBox(width: lado, height: lado, child: Icon(icone, size: lado * 0.45, color: cor)),
           ),
         ),
       );
