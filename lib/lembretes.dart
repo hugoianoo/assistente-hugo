@@ -1,0 +1,122 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:timezone/data/latest.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
+
+import 'dados.dart';
+import 'tema.dart';
+
+/// Avisos no celular:
+/// - tarefas e compromissos com horário: 1 hora, 30 e 15 minutos antes;
+/// - trabalhos: às 20h da véspera e ao meio-dia do dia.
+class Lembretes {
+  static final _plugin = FlutterLocalNotificationsPlugin();
+  static bool _pronto = false;
+  static Timer? _espera;
+  static String _ultimo = '';
+  static const _antes = [60, 30, 15];
+
+  static bool get _suportado => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  static Future<void> iniciar() async {
+    if (!_suportado || _pronto) return;
+    try {
+      tzdata.initializeTimeZones();
+      await _plugin.initialize(
+        settings: const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')),
+      );
+      await _plugin
+          .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
+          ?.requestNotificationsPermission();
+      _pronto = true;
+      Dados.i.addListener(_mudou);
+      _mudou();
+    } catch (_) {
+      // Sem avisos neste aparelho; o resto do app continua funcionando.
+    }
+  }
+
+  static void _mudou() {
+    _espera?.cancel();
+    _espera = Timer(const Duration(seconds: 2), _reagendar);
+  }
+
+  static Future<void> _reagendar() async {
+    final agora = DateTime.now();
+    final lista = <(int, String, String, DateTime)>[];
+    final itens = [
+      ...Dados.i.doTipo(Tipo.tarefa).where((t) => !t.feita),
+      ...Dados.i.doTipo(Tipo.compromisso),
+      ...Dados.i.doTipo(Tipo.trabalho),
+    ];
+    for (final t in itens) {
+      if (t.data.isEmpty) continue;
+      final d = dataDe(t.data);
+      final id0 = (t.id.hashCode & 0x0fffffff) * 4;
+
+      if (t.tipo == Tipo.trabalho) {
+        // Trabalho: às 20h da véspera e ao meio-dia do dia (se ainda não começou).
+        final inicio = t.txt('inicio');
+        final local = t.txt('local').isNotEmpty ? ' · ${t.txt('local')}' : '';
+        final quando = inicio.isEmpty ? '' : ' às $inicio';
+        final avisos = <(DateTime, String)>[
+          (DateTime(d.year, d.month, d.day - 1, 20), 'Amanhã$quando$local'),
+          if (inicio.isEmpty || inicio.compareTo('12:00') > 0) (DateTime(d.year, d.month, d.day, 12), 'Hoje$quando$local'),
+        ];
+        for (var k = 0; k < avisos.length; k++) {
+          final (aviso, texto) = avisos[k];
+          if (aviso.isAfter(agora)) lista.add((id0 + k, 'Trabalho: ${t.titulo}', texto, aviso));
+        }
+        continue;
+      }
+
+      // Tarefa e compromisso com horário: 1 hora, 30 e 15 minutos antes.
+      final hora = t.hora;
+      if (hora.isEmpty) continue;
+      final p = hora.split(':');
+      final quando = DateTime(d.year, d.month, d.day, int.tryParse(p[0]) ?? 0, p.length > 1 ? int.tryParse(p[1]) ?? 0 : 0);
+      for (var k = 0; k < _antes.length; k++) {
+        final m = _antes[k];
+        final aviso = quando.subtract(Duration(minutes: m));
+        if (aviso.isBefore(agora)) continue;
+        lista.add((id0 + k, t.titulo, '${m == 60 ? 'Daqui a 1 hora' : 'Daqui a $m minutos'} ($hora)', aviso));
+      }
+    }
+    final chave = lista.map((e) => '${e.$1}|${e.$2}|${e.$4}').join(';');
+    if (chave == _ultimo) return;
+    _ultimo = chave;
+    await _plugin.cancelAll();
+    const detalhes = NotificationDetails(
+      android: AndroidNotificationDetails(
+        'tarefas',
+        'Avisos',
+        channelDescription: 'Avisos de tarefas, compromissos e trabalhos',
+        importance: Importance.max,
+        priority: Priority.high,
+      ),
+    );
+    for (final (id, titulo, texto, aviso) in lista) {
+      try {
+        await _plugin.zonedSchedule(
+          id: id,
+          title: titulo,
+          body: texto,
+          scheduledDate: tz.TZDateTime.from(aviso, tz.UTC),
+          notificationDetails: detalhes,
+          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+        );
+      } catch (_) {
+        await _plugin.zonedSchedule(
+          id: id,
+          title: titulo,
+          body: texto,
+          scheduledDate: tz.TZDateTime.from(aviso, tz.UTC),
+          notificationDetails: detalhes,
+          androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        );
+      }
+    }
+  }
+}

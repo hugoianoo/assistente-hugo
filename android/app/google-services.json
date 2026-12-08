@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "555580288592",
+    "project_id": "assistente-hugo",
+    "storage_bucket": "assistente-hugo.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:555580288592:android:9b3abad6a29b83a3d32b55",
+        "android_client_info": {
+          "package_name": "com.hugo.assistente_hugo"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBCEZZCOTlOlxFhsGHtucnoGe4gm2Q8yc8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

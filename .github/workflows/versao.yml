@@ -1,0 +1,93 @@
+# Gera uma versão nova do app a cada mudança enviada para o GitHub.
+# O app (Android e Windows) encontra essa versão no botão "Atualizar".
+name: Gerar versão
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  FLUTTER_VERSION: '3.50.2'
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      # Mesma chave de assinatura do app já instalado no celular,
+      # senão o Android não deixa instalar por cima.
+      - name: Chave de assinatura
+        run: |
+          mkdir -p ~/.android
+          echo "${{ secrets.ANDROID_KEYSTORE }}" | base64 -d > ~/.android/debug.keystore
+      - run: flutter pub get
+      - name: Gerar APK
+        run: >
+          flutter build apk --release
+          --build-name=1.0.${{ github.run_number }}
+          --build-number=${{ github.run_number }}
+          --dart-define=VERSAO=${{ github.run_number }}
+      - run: cp build/app/outputs/flutter-apk/app-release.apk Assistente.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: Assistente.apk
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Gerar app do Windows
+        run: >
+          flutter build windows --release
+          --build-name=1.0.${{ github.run_number }}
+          --build-number=${{ github.run_number }}
+          --dart-define=VERSAO=${{ github.run_number }}
+      - name: Gerar instalador
+        shell: pwsh
+        run: |
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue)) { choco install innosetup -y --no-progress }
+          $iscc = (Get-Command iscc -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
+          & $iscc "/DVersao=${{ github.run_number }}" instalador\assistente.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: saida/Assistente-Setup.exe
+
+  publicar:
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - name: Publicar versão
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "v${{ github.run_number }}"
+          Assistente.apk Assistente-Setup.exe
+          --repo "${{ github.repository }}"
+          --title "Versão ${{ github.run_number }}"
+          --notes "Gerada automaticamente."

@@ -1,0 +1,480 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'dart:io' show Platform;
+
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter_acrylic/flutter_acrylic.dart';
+import 'package:flutter_localizations/flutter_localizations.dart' show GlobalWidgetsLocalizations;
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:speech_to_text/speech_to_text.dart';
+
+import 'atualizador.dart';
+import 'dados.dart';
+import 'lembretes.dart';
+import 'firebase_options.dart';
+import 'formularios.dart';
+import 'login.dart';
+import 'telas.dart';
+import 'tema.dart';
+import 'voz.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await initializeDateFormatting('pt_BR');
+  await _janelaTranslucida();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  // Só para testes no computador: usa um Firebase local, sem tocar nos dados reais.
+  if (const bool.fromEnvironment('EMULADOR')) {
+    await FirebaseAuth.instance.useAuthEmulator('localhost', 9099);
+    FirebaseFirestore.instance.useFirestoreEmulator('localhost', 8080);
+  }
+  runApp(const AssistenteApp());
+}
+
+/// Mac e Windows: janela com fundo translúcido e desfocado.
+Future<void> _janelaTranslucida() async {
+  if (kIsWeb || !(Platform.isMacOS || Platform.isWindows)) return;
+  try {
+    await Window.initialize();
+    if (Platform.isMacOS) {
+      await Window.overrideMacOSBrightness(dark: true);
+      await Window.setEffect(effect: WindowEffect.underWindowBackground);
+      await Window.makeTitlebarTransparent();
+      await Window.enableFullSizeContentView();
+      await Window.hideTitle();
+    } else {
+      await Window.setEffect(effect: WindowEffect.acrylic, color: const Color(0x99201F1E), dark: true);
+    }
+    janelaTranslucida = true;
+  } catch (_) {
+    // Se o sistema não deixar, o app fica com fundo normal.
+  }
+}
+
+class AssistenteApp extends StatelessWidget {
+  const AssistenteApp({super.key});
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+        title: 'Assistente',
+        debugShowCheckedModeBanner: false,
+        theme: temaEscuro(),
+        locale: const Locale('pt', 'BR'),
+        supportedLocales: const [Locale('pt', 'BR')],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+        ],
+        home: StreamBuilder<User?>(
+          stream: FirebaseAuth.instance.authStateChanges(),
+          builder: (c, s) {
+            if (s.connectionState == ConnectionState.waiting) {
+              return const Scaffold(body: Center(child: CircularProgressIndicator()));
+            }
+            if (s.data == null) {
+              Dados.i.parar();
+              return const TelaLogin();
+            }
+            return Principal(key: ValueKey(s.data!.uid));
+          },
+        ),
+      );
+}
+
+const _menu = [
+  ('Agenda do mês', 'Agenda', Icons.calendar_month_rounded),
+  ('Tarefas da semana', 'Tarefas', Icons.task_alt_rounded),
+  ('Agenda de trabalho', 'Trabalho', Icons.photo_camera_rounded),
+  ('Financeiro do trabalho', 'Financeiro', Icons.insights_rounded),
+  ('Meus gastos', 'Gastos', Icons.account_balance_wallet_rounded),
+];
+
+class Principal extends StatefulWidget {
+  const Principal({super.key});
+  @override
+  State<Principal> createState() => _PrincipalState();
+}
+
+class _PrincipalState extends State<Principal> {
+  int _tela = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    Dados.i.iniciar();
+    Lembretes.iniciar();
+    Atualizador.i.verificar();
+  }
+
+  // Sem "const" de propósito: assim a tela se redesenha quando os dados mudam.
+  Widget _corpo() => switch (_tela) {
+        0 => TelaAgenda(),
+        1 => TelaTarefas(),
+        2 => TelaTrabalho(),
+        3 => TelaFinanceiro(),
+        _ => TelaGastos(),
+      };
+
+  void _irParaTipo(String tipo, Map<String, dynamic> c) {
+    final d = (c['data'] ?? c['semana'] ?? hoje()).toString();
+    nav.irPara(d);
+    setState(() => _tela = switch (tipo) {
+          Tipo.compromisso => 0,
+          Tipo.tarefa => 1,
+          Tipo.trabalho => 2,
+          Tipo.gastoTrabalho => 3,
+          _ => 4,
+        });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final largo = MediaQuery.sizeOf(context).width >= 760;
+    final conteudo = Column(children: [
+      SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(largo ? 40 : 16, largo ? 28 : 12, largo ? 40 : 16, 16),
+          child: Row(children: [
+            Expanded(child: BarraComando(aoEntender: _irParaTipo, naTelaTarefas: () => _tela == 1)),
+            if (!largo) ...[const SizedBox(width: 6), const _Conta(compacto: true)],
+          ]),
+        ),
+      ),
+      const _AvisoAtualizacao(),
+      Expanded(
+        child: ListenableBuilder(
+          listenable: Listenable.merge([Dados.i, nav]),
+          builder: (_, _) => Align(
+            alignment: Alignment.topLeft,
+            child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1240), child: _corpo()),
+          ),
+        ),
+      ),
+    ]);
+
+    if (!largo) {
+      return Scaffold(
+        body: conteudo,
+        bottomNavigationBar: NavigationBar(
+          backgroundColor: Cores.lateral,
+          indicatorColor: Cores.destaque.withValues(alpha: 0.18),
+          height: 68,
+          selectedIndex: _tela,
+          labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+          onDestinationSelected: (i) => setState(() => _tela = i),
+          destinations: [
+            for (final m in _menu)
+              NavigationDestination(icon: Icon(m.$3, color: Cores.apagado), selectedIcon: Icon(m.$3, color: Cores.destaque), label: m.$2),
+          ],
+        ),
+      );
+    }
+
+    return Scaffold(
+      body: Row(children: [
+        Container(
+          width: 248,
+          decoration: BoxDecoration(
+            color: janelaTranslucida ? Cores.lateral.withValues(alpha: 0.55) : Cores.lateral,
+            border: Border(right: BorderSide(color: linhaFina, width: 0.8)),
+          ),
+          // no Mac os botões da janela ficam por cima da barra lateral
+          padding: EdgeInsets.fromLTRB(12, !kIsWeb && Platform.isMacOS ? 44 : 20, 12, 12),
+          child: SafeArea(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 18),
+                child: Row(children: [
+                  Container(
+                    width: 26,
+                    height: 26,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: Cores.destaque, borderRadius: BorderRadius.circular(8)),
+                    child: const Text('H', style: TextStyle(color: Cores.lateral, fontWeight: FontWeight.w700)),
+                  ),
+                  const SizedBox(width: 10),
+                  const Text('Assistente', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
+                ]),
+              ),
+              for (var i = 0; i < _menu.length; i++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Material(
+                    color: i == _tela ? Cores.destaque.withValues(alpha: 0.14) : Colors.transparent,
+                    borderRadius: BorderRadius.circular(14),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () => setState(() => _tela = i),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                        child: Row(children: [
+                          Icon(_menu[i].$3, size: 21, color: i == _tela ? Cores.destaque : Cores.apagado),
+                          const SizedBox(width: 12),
+                          Text(_menu[i].$1,
+                              style: TextStyle(fontWeight: FontWeight.w500, color: i == _tela ? Cores.texto : Cores.apagado)),
+                        ]),
+                      ),
+                    ),
+                  ),
+                ),
+              const Spacer(),
+              const _StatusSync(),
+              const _Conta(),
+            ]),
+          ),
+        ),
+        Expanded(child: conteudo),
+      ]),
+    );
+  }
+}
+
+class _StatusSync extends StatelessWidget {
+  const _StatusSync();
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Dados.i,
+        builder: (_, _) {
+          final ok = !Dados.i.offline && !Dados.i.carregando;
+          return Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Row(children: [
+              Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(color: ok ? Cores.verde : Cores.amarelo, shape: BoxShape.circle)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  Dados.i.carregando ? 'Sincronizando…' : (ok ? 'Sincronizado' : 'Sem internet: salvo no aparelho'),
+                  style: const TextStyle(fontSize: 13, color: Cores.apagado),
+                ),
+              ),
+            ]),
+          );
+        },
+      );
+}
+
+class _Conta extends StatelessWidget {
+  final bool compacto;
+  const _Conta({this.compacto = false});
+
+  Future<void> _escolher(BuildContext context, String v) async {
+    if (v == 'sair') {
+      await FirebaseAuth.instance.signOut();
+      return;
+    }
+    if (v == 'atualizar') {
+      final nova = await Atualizador.i.verificar();
+      if (!context.mounted) return;
+      if (!nova) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Você já está com a versão mais nova.'),
+          behavior: SnackBarBehavior.floating,
+        ));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final email = FirebaseAuth.instance.currentUser?.email ?? '';
+    return PopupMenuButton<String>(
+      color: Cores.cartao,
+      tooltip: 'Conta',
+      onSelected: (v) => _escolher(context, v),
+      itemBuilder: (_) => [
+        if (compacto) PopupMenuItem(enabled: false, child: Text(email, style: const TextStyle(fontSize: 13))),
+        if (Atualizador.suportado)
+          PopupMenuItem(
+            value: 'atualizar',
+            child: Text('Procurar atualização${Atualizador.versao > 0 ? ' (versão ${Atualizador.versao})' : ''}'),
+          ),
+        const PopupMenuItem(value: 'sair', child: Text('Sair da conta')),
+      ],
+      child: compacto
+          ? Container(
+              width: 44,
+              height: 44,
+              decoration: const BoxDecoration(color: Cores.cartao, shape: BoxShape.circle),
+              child: const Icon(Icons.person_rounded, color: Cores.apagado),
+            )
+          : Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(children: [
+                const Icon(Icons.person_outline, size: 18, color: Cores.apagado),
+                const SizedBox(width: 8),
+                Expanded(
+                    child: Text(email, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: Cores.apagado))),
+              ]),
+            ),
+    );
+  }
+}
+
+/// Faixa que aparece quando existe uma versão nova do app.
+class _AvisoAtualizacao extends StatelessWidget {
+  const _AvisoAtualizacao();
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: Atualizador.i,
+        builder: (_, _) {
+          final a = Atualizador.i;
+          if (!a.temNova) return const SizedBox.shrink();
+          final largo = MediaQuery.sizeOf(context).width >= 760;
+          return Padding(
+            padding: EdgeInsets.fromLTRB(largo ? 40 : 16, 0, largo ? 40 : 16, 12),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
+              decoration: BoxDecoration(
+                color: Cores.destaque.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: Cores.destaque.withValues(alpha: 0.5)),
+              ),
+              child: Row(children: [
+                const Icon(Icons.system_update_rounded, color: Cores.destaque),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    a.baixando
+                        ? 'Baixando versão nova… ${(a.progresso * 100).round()}%'
+                        : (a.erro ?? 'Tem uma versão nova do app.'),
+                  ),
+                ),
+                if (!a.baixando) FilledButton(onPressed: a.instalar, child: const Text('Atualizar')),
+              ]),
+            ),
+          );
+        },
+      );
+}
+
+/// Barra no topo: fale ou escreva um pedido. O app entende, abre o
+/// formulário já preenchido e você confere antes de salvar.
+class BarraComando extends StatefulWidget {
+  final void Function(String tipo, Map<String, dynamic> campos) aoEntender;
+  /// Na tela de Tarefas, o que não for trabalho ou gasto vira tarefa.
+  final bool Function() naTelaTarefas;
+  const BarraComando({super.key, required this.aoEntender, required this.naTelaTarefas});
+  @override
+  State<BarraComando> createState() => _BarraComandoState();
+}
+
+class _BarraComandoState extends State<BarraComando> {
+  final _c = TextEditingController();
+  final _fala = SpeechToText();
+  bool _vozPronta = false, _ouvindo = false;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    _fala.stop();
+    super.dispose();
+  }
+
+  Future<void> _executar() async {
+    final t = _c.text.trim();
+    if (t.isEmpty) return;
+    final cmd = entender(t, preferirTarefa: widget.naTelaTarefas());
+    _c.clear();
+    widget.aoEntender(cmd.tipo, cmd.campos);
+    await editar(context, cmd.tipo, iniciais: cmd.campos);
+  }
+
+  Future<void> _microfone() async {
+    if (_ouvindo) {
+      await _fala.stop();
+      return;
+    }
+    try {
+      _vozPronta = _vozPronta ||
+          await _fala.initialize(
+            onStatus: (s) {
+              final ouvindo = s == 'listening';
+              if (mounted) setState(() => _ouvindo = ouvindo);
+            },
+            onError: (_) {
+              if (mounted) setState(() => _ouvindo = false);
+            },
+          );
+    } catch (_) {
+      _vozPronta = false;
+    }
+    if (!mounted) return;
+    if (!_vozPronta) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Não consegui usar o microfone. Confira a permissão nos ajustes do aparelho.'),
+        behavior: SnackBarBehavior.floating,
+      ));
+      return;
+    }
+    _c.clear();
+    await _fala.listen(
+      listenOptions: SpeechListenOptions(localeId: 'pt_BR', partialResults: true, listenMode: ListenMode.dictation),
+      onResult: (r) {
+        setState(() => _c.text = r.recognizedWords);
+        if (r.finalResult) _executar();
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.fromLTRB(10, 6, 6, 6),
+        decoration: BoxDecoration(
+          color: Cores.cartao,
+          borderRadius: BorderRadius.circular(30),
+          border: Border.all(color: _ouvindo ? Cores.vermelho : Cores.linha),
+          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 18, offset: const Offset(0, 6))],
+        ),
+        child: Row(children: [
+          Expanded(
+            child: TextField(
+              controller: _c,
+              onSubmitted: (_) => _executar(),
+              decoration: const InputDecoration(
+                hintText: 'Fale ou escreva: coloque na agenda cortar o cabelo quarta às 10h',
+                filled: false,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                contentPadding: EdgeInsets.symmetric(horizontal: 10),
+              ),
+            ),
+          ),
+          _BotaoRedondo(
+            icone: _ouvindo ? Icons.stop_rounded : Icons.mic_rounded,
+            fundo: _ouvindo ? Cores.vermelho : Cores.cartao2,
+            dica: _ouvindo ? 'Parar' : 'Falar',
+            onTap: _microfone,
+          ),
+          const SizedBox(width: 8),
+          _BotaoRedondo(icone: Icons.arrow_upward_rounded, fundo: Cores.destaque, cor: Cores.lateral, dica: 'Enviar', onTap: _executar),
+        ]),
+      );
+}
+
+class _BotaoRedondo extends StatelessWidget {
+  final IconData icone;
+  final Color fundo;
+  final Color? cor;
+  final String dica;
+  final VoidCallback onTap;
+  const _BotaoRedondo({required this.icone, required this.fundo, this.cor, required this.dica, required this.onTap});
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: dica,
+        child: Material(
+          color: fundo,
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: onTap,
+            child: SizedBox(width: 44, height: 44, child: Icon(icone, size: 20, color: cor)),
+          ),
+        ),
+      );
+}
