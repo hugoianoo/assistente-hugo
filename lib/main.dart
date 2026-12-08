@@ -448,26 +448,30 @@ class _BarraComandoState extends State<BarraComando> {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.fromLTRB(10, 6, 6, 6),
+        padding: widget.compacta ? const EdgeInsets.fromLTRB(4, 2, 2, 2) : const EdgeInsets.fromLTRB(10, 6, 6, 6),
         decoration: BoxDecoration(
-          color: Cores.cartao,
+          color: widget.compacta ? Cores.cartao.withValues(alpha: 0.7) : Cores.cartao,
           borderRadius: BorderRadius.circular(30),
-          border: Border.all(color: _ouvindo ? Cores.vermelho : Cores.linha),
-          boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 18, offset: const Offset(0, 6))],
+          border: Border.all(
+              color: _ouvindo ? Cores.vermelho : (widget.compacta ? linhaFina : Cores.linha), width: widget.compacta ? 0.8 : 1),
+          boxShadow: widget.compacta
+              ? null
+              : [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 18, offset: const Offset(0, 6))],
         ),
         child: Row(children: [
           Expanded(
             child: TextField(
               controller: _c,
               onSubmitted: (_) => _executar(),
-              style: widget.compacta ? const TextStyle(fontSize: 13) : null,
+              style: widget.compacta ? const TextStyle(fontSize: 12.5) : null,
               decoration: InputDecoration(
                 hintText: widget.compacta ? 'Fale ou escreva…' : 'Fale ou escreva: coloque na agenda cortar o cabelo quarta às 10h',
                 filled: false,
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
-                contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+                isDense: widget.compacta,
+                contentPadding: EdgeInsets.symmetric(horizontal: widget.compacta ? 8 : 10, vertical: widget.compacta ? 4 : 12),
               ),
             ),
           ),
@@ -476,16 +480,16 @@ class _BarraComandoState extends State<BarraComando> {
             fundo: _ouvindo ? Cores.vermelho : Cores.cartao2,
             dica: _ouvindo ? 'Parar' : 'Falar',
             onTap: _microfone,
-            lado: widget.compacta ? 36 : 44,
+            lado: widget.compacta ? 22 : 44,
           ),
-          SizedBox(width: widget.compacta ? 6 : 8),
+          SizedBox(width: widget.compacta ? 3 : 8),
           _BotaoRedondo(
               icone: Icons.arrow_upward_rounded,
               fundo: Cores.destaque,
               cor: Cores.lateral,
               dica: 'Enviar',
               onTap: _executar,
-              lado: widget.compacta ? 36 : 44),
+              lado: widget.compacta ? 22 : 44),
         ]),
       );
 }
@@ -508,7 +512,7 @@ class _BotaoRedondo extends StatelessWidget {
           child: InkWell(
             customBorder: const CircleBorder(),
             onTap: onTap,
-            child: SizedBox(width: lado, height: lado, child: Icon(icone, size: lado * 0.45, color: cor)),
+            child: SizedBox(width: lado, height: lado, child: Icon(icone, size: lado * (lado < 30 ? 0.62 : 0.45), color: cor)),
           ),
         ),
       );
