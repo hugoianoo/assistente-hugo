@@ -101,4 +101,16 @@ void main() {
     expect(entender('gastei 20 reais com marmita', agora: agora, preferirTarefa: true).tipo, isNot(Tipo.tarefa));
     expect(entender('cortar o cabelo quarta às 10', agora: agora).tipo, Tipo.compromisso);
   });
+
+  test('trabalho de vários dias', () {
+    final c = entender('trabalho de filmagem começa dia 8 às 22h e termina dia 9 às 17h', agora: DateTime(2026, 12, 7, 15));
+    expect(c.tipo, Tipo.trabalho);
+    expect(c.campos['data'], '2026-12-08');
+    expect(c.campos['dataFim'], '2026-12-09');
+    expect(c.campos['inicio'], '22:00');
+    expect(c.campos['fim'], '17:00');
+    final u = entender('trabalho no Universo Paralelo dia 26 de dezembro até dia 3 de janeiro', agora: DateTime(2026, 12, 7, 15));
+    expect(u.campos['data'], '2026-12-26');
+    expect(u.campos['dataFim'], '2027-01-03');
+  });
 }

@@ -16,8 +16,10 @@ class Campo {
 const camposDe = <String, List<Campo>>{
   Tipo.compromisso: [
     Campo('titulo', 'O que é', TipoCampo.texto, true),
-    Campo('data', 'Data', TipoCampo.data, true),
-    Campo('hora', 'Hora', TipoCampo.hora),
+    Campo('data', 'Data de início', TipoCampo.data, true),
+    Campo('hora', 'Hora de início', TipoCampo.hora),
+    Campo('dataFim', 'Data de término', TipoCampo.data),
+    Campo('fim', 'Hora de término', TipoCampo.hora),
   ],
   Tipo.tarefa: [
     Campo('titulo', 'Tarefa', TipoCampo.texto, true),
@@ -28,8 +30,9 @@ const camposDe = <String, List<Campo>>{
     Campo('titulo', 'Trabalho (ex.: ensaio, casamento)', TipoCampo.texto, true),
     Campo('local', 'Local'),
     Campo('endereco', 'Endereço'),
-    Campo('data', 'Data', TipoCampo.data, true),
+    Campo('data', 'Data de início', TipoCampo.data, true),
     Campo('inicio', 'Hora de início', TipoCampo.hora),
+    Campo('dataFim', 'Data de término', TipoCampo.data),
     Campo('fim', 'Hora de término', TipoCampo.hora),
     Campo('cobrado', 'Quanto cobrei (R\$)', TipoCampo.dinheiro),
     Campo('freela', 'Quanto pago de freelancer (R\$)', TipoCampo.dinheiro),
@@ -76,6 +79,18 @@ Future<void> editar(BuildContext context, String tipo, {String? id, Map<String, 
     return;
   }
   final d = {...?atual, ...?iniciais, ...r, 't': tipo};
+  if (tipo == Tipo.trabalho || tipo == Tipo.compromisso) {
+    final ini = (d['data'] ?? '').toString();
+    var fimDia = (d['dataFim'] ?? '').toString();
+    if (fimDia.compareTo(ini) < 0) fimDia = ini;
+    // Ex.: começa 22:00 e termina 05:00 no "mesmo dia" → termina no dia seguinte.
+    final hi = (d['inicio'] ?? d['hora'] ?? '').toString(), hf = (d['fim'] ?? '').toString();
+    if (fimDia == ini && hi.isNotEmpty && hf.isNotEmpty && hf.compareTo(hi) < 0) {
+      final x = dataDe(ini);
+      fimDia = iso(DateTime(x.year, x.month, x.day + 1));
+    }
+    d['dataFim'] = fimDia;
+  }
   if (tipo == Tipo.tarefa) {
     d['feita'] ??= false;
     final dia = (d['data'] ?? '').toString();
@@ -117,6 +132,11 @@ class _FormularioState extends State<_Formulario> {
     if (f.tipo == TipoCampo.dinheiro) {
       final n = numero(v);
       return n == 0 ? '' : n.toStringAsFixed(2).replaceAll('.', ',');
+    }
+    if (f.chave == 'dataFim' && (v == null || v.toString().compareTo((widget.valores['data'] ?? '').toString()) < 0)) {
+      // sem data de término: termina no mesmo dia em que começa
+      final ini = (widget.valores['data'] ?? '').toString();
+      return ini.isNotEmpty ? ini : hoje();
     }
     if (f.tipo == TipoCampo.data && (v == null || v.toString().isEmpty)) {
       // tarefa de outra semana: começa na segunda daquela semana

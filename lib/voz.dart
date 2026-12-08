@@ -74,6 +74,14 @@ Comando entender(String frase, {DateTime? agora, bool preferirTarefa = false}) {
     final local = _r(r'\b(?:em|no|na)\s+(?!(?:segunda|terça|terca|quarta|quinta|sexta|sábado|sabado|domingo|dia|semana|hoje|amanhã|amanha)\b|próxim|proxim)([^,]+?)(?=,|\s+(?:começa|comeca|das|de \d|às|as \d|que|vou|e vou|no dia|dia|hoje|amanhã|amanha|depois|na |no |neste|nesse|próxim|proxim|segunda|terça|terca|quarta|quinta|sexta|sábado|sabado|domingo|\d)|$)')
         .firstMatch(s.substring(s.indexOf(_r(r'trabalho|job|fotografia|filmagem|casamento')).clamp(0, s.length)));
     final obs = _r(r'(?:o trabalho é|o trabalho vai ser|observaç(?:ão|ões)[:]?|obs[:]?)\s+(.+)$').firstMatch(s.trim());
+    // "termina dia 9", "até o dia 9", "vai até amanhã" → data de término
+    final corte = _r(r'\b(?:termina|terminando|acaba|vai até|vai ate|até o dia|ate o dia|até dia|ate dia|até a|até o)\b').firstMatch(s);
+    String? dataFim;
+    var dataIni = data;
+    if (corte != null) {
+      dataFim = _data(s.substring(corte.start), now);
+      if (dataFim != null) dataIni = _data(s.substring(0, corte.start), now) ?? data;
+    }
     final tipoJob = _r(r'\b(fotografia|filmagem|vídeo|video|casamento|ensaio)\b').firstMatch(s);
     var titulo = tipoJob != null ? maiuscula(tipoJob[1]!) : 'Trabalho';
     if (local != null) titulo = '$titulo - ${maiuscula(local[1]!.trim())}';
@@ -81,7 +89,8 @@ Comando entender(String frase, {DateTime? agora, bool preferirTarefa = false}) {
       'titulo': titulo,
       'local': local != null ? maiuscula(local[1]!.trim()) : '',
       'endereco': '',
-      'data': data ?? hoje(),
+      'data': dataIni ?? hoje(),
+      'dataFim': dataFim ?? '',
       'inicio': horas.isNotEmpty ? horas[0] : '',
       'fim': horas.length > 1 ? horas[1] : '',
       'cobrado': cobrado ?? 0,

@@ -30,6 +30,15 @@ class Item {
   String txt(String k) => (d[k] ?? '').toString();
   double valor(String k) => numero(d[k]);
   bool get feita => d['feita'] == true;
+
+  /// Último dia do trabalho (igual ao primeiro quando é num dia só).
+  String get dataFim {
+    final f = (d['dataFim'] ?? '').toString();
+    return f.compareTo(data) > 0 ? f : data;
+  }
+
+  /// O trabalho ocupa esse dia? (do dia de início até o dia de término)
+  bool ocupa(String dia) => data.compareTo(dia) <= 0 && dataFim.compareTo(dia) >= 0;
 }
 
 /// Guarda os dados de cada pessoa em users/{uid}/items no Firestore.

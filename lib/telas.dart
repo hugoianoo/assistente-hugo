@@ -38,10 +38,17 @@ String rotuloSemana(DateTime s) {
   return '${f(s)} a ${f(e)}';
 }
 
+/// "8/12 22:00 → 9/12 17:00"
+String _periodo(Item e) {
+  final a = dataDe(e.data), b = dataDe(e.dataFim);
+  final ha = e.hora, hb = e.txt('fim');
+  return '${a.day}/${a.month}${ha.isNotEmpty ? ' $ha' : ''} → ${b.day}/${b.month}${hb.isNotEmpty ? ' $hb' : ''}';
+}
+
 List<Item> itensDoDia(String d) {
   final l = [
-    ...Dados.i.doTipo(Tipo.compromisso).where((e) => e.data == d),
-    ...Dados.i.doTipo(Tipo.trabalho).where((e) => e.data == d),
+    ...Dados.i.doTipo(Tipo.compromisso).where((e) => e.ocupa(d)),
+    ...Dados.i.doTipo(Tipo.trabalho).where((e) => e.ocupa(d)),
   ];
   l.sort((a, b) => (a.hora.isEmpty ? '99' : a.hora).compareTo(b.hora.isEmpty ? '99' : b.hora));
   return l;
@@ -91,9 +98,14 @@ class TelaAgenda extends StatelessWidget {
       if (lista.isEmpty) const Vazio('Nada marcado neste dia.'),
       for (final e in lista)
         Linha(
-          esquerda: Hora(e.hora),
+          // em dias do meio de um evento longo, a hora de início não vale: mostra "dia todo"
+          esquerda: Hora(e.data == nav.dia ? e.hora : (e.dataFim == nav.dia && e.txt('fim').isNotEmpty ? '–${e.txt('fim')}' : 'todo')),
           titulo: e.titulo,
-          sub: e.tipo == Tipo.trabalho ? 'Trabalho${e.txt('local').isNotEmpty ? ' · ${e.txt('local')}' : ''}' : null,
+          sub: [
+            if (e.tipo == Tipo.trabalho) 'Trabalho',
+            if (e.dataFim != e.data) _periodo(e),
+            if (e.tipo == Tipo.trabalho && e.txt('local').isNotEmpty) e.txt('local'),
+          ].join(' · '),
           direita: e.tipo == Tipo.trabalho ? const _EtiquetaTrabalho() : null,
           onTap: () => abrirItem(context, e),
         ),
@@ -299,13 +311,13 @@ class TelaTrabalho extends StatelessWidget {
   Widget build(BuildContext context) {
     final js = Dados.i.doTipo(Tipo.trabalho)..sort(Dados.porData);
     final mes = mesDe(nav.mes);
-    final doMes = js.where((j) => j.data.startsWith(mes)).toList();
+    final doMes = js.where((j) => j.data.startsWith(mes) || j.dataFim.startsWith(mes)).toList();
     final estreito = MediaQuery.sizeOf(context).width < 700;
     final dias = [for (var k = 0; k < 7; k++) DateTime(nav.semana.year, nav.semana.month, nav.semana.day + k)];
 
     Widget coluna(DateTime d) {
       final ds = iso(d);
-      final dj = js.where((j) => j.data == ds).toList();
+      final dj = js.where((j) => j.ocupa(ds)).toList();
       final rotulo = Text('${diasCurtos[d.weekday - 1]} ${d.day}',
           style: TextStyle(fontSize: 13, color: ds == hoje() ? Cores.destaque : Cores.apagado, fontWeight: FontWeight.w500));
       final itens = dj.isEmpty
@@ -355,14 +367,25 @@ class TelaTrabalho extends StatelessWidget {
           esquerda: Hora(diaMes(j.data)),
           titulo: j.titulo,
           sub: [
-            if (j.txt('inicio').isNotEmpty) j.txt('fim').isNotEmpty ? '${j.txt('inicio')}–${j.txt('fim')}' : j.txt('inicio'),
+            horarioTrabalho(j),
             if (j.txt('local').isNotEmpty) j.txt('local'),
-          ].join(' · '),
+          ].where((e) => e.isNotEmpty).join(' · '),
           direita: Valor(j.valor('cobrado'), Cores.verde),
           onTap: () => detalheTrabalho(context, j.id),
         ),
     ]);
   }
+}
+
+/// "22:00–17:00" ou, quando passa de um dia, "22:00 até 9/12 17:00".
+String horarioTrabalho(Item j) {
+  final ini = j.txt('inicio'), fim = j.txt('fim');
+  if (j.dataFim != j.data) {
+    final f = dataDe(j.dataFim);
+    return '${ini.isNotEmpty ? '$ini ' : ''}até ${f.day}/${f.month}${fim.isNotEmpty ? ' $fim' : ''}';
+  }
+  if (ini.isEmpty) return '';
+  return fim.isNotEmpty ? '$ini–$fim' : ini;
 }
 
 void detalheTrabalho(BuildContext context, String id) {
@@ -371,8 +394,12 @@ void detalheTrabalho(BuildContext context, String id) {
   final d = dataDe(j.data);
   final sobra = j.valor('cobrado') - j.valor('freela');
   final linhas = <(String, Widget)>[
-    ('Data', Text('${diasLongos[d.weekday - 1]}, ${d.day} de ${meses[d.month - 1]}')),
-    if (j.txt('inicio').isNotEmpty) ('Horário', Text([j.txt('inicio'), j.txt('fim')].where((e) => e.isNotEmpty).join(' até '))),
+    ('Início', Text('${diasLongos[d.weekday - 1]}, ${d.day} de ${meses[d.month - 1]}${j.txt('inicio').isNotEmpty ? ' às ${j.txt('inicio')}' : ''}')),
+    if (j.dataFim != j.data || j.txt('fim').isNotEmpty)
+      ('Término', Text(() {
+        final f = dataDe(j.dataFim);
+        return '${diasLongos[f.weekday - 1]}, ${f.day} de ${meses[f.month - 1]}${j.txt('fim').isNotEmpty ? ' às ${j.txt('fim')}' : ''}';
+      }())),
     if (j.txt('local').isNotEmpty) ('Local', Text(j.txt('local'))),
     if (j.txt('endereco').isNotEmpty) ('Endereço', SelectableText(j.txt('endereco'))),
     ('Cobrei', Valor(j.valor('cobrado'), Cores.verde)),
