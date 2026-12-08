@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -11,6 +12,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import 'atualizador.dart';
+import 'comum.dart';
+import 'compras.dart';
 import 'dados.dart';
 import 'lembretes.dart';
 import 'firebase_options.dart';
@@ -72,31 +75,28 @@ class AssistenteApp extends StatelessWidget {
   const AssistenteApp({super.key});
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'Assistente',
-        debugShowCheckedModeBanner: false,
-        theme: temaEscuro(),
-        locale: const Locale('pt', 'BR'),
-        supportedLocales: const [Locale('pt', 'BR')],
-        localizationsDelegates: const [
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-        ],
-        home: StreamBuilder<User?>(
-          stream: FirebaseAuth.instance.authStateChanges(),
-          builder: (c, s) {
-            if (s.connectionState == ConnectionState.waiting) {
-              return const Scaffold(body: Center(child: CircularProgressIndicator()));
-            }
-            if (s.data == null) {
-              Dados.i.parar();
-              if (modoWidget) return const WidgetSemConta();
-              return const TelaLogin();
-            }
-            if (modoWidget) return TelaWidget(key: ValueKey(s.data!.uid));
-            return Principal(key: ValueKey(s.data!.uid));
-          },
-        ),
-      );
+    title: 'Assistente',
+    debugShowCheckedModeBanner: false,
+    theme: temaEscuro(),
+    locale: const Locale('pt', 'BR'),
+    supportedLocales: const [Locale('pt', 'BR')],
+    localizationsDelegates: const [GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate],
+    home: StreamBuilder<User?>(
+      stream: FirebaseAuth.instance.authStateChanges(),
+      builder: (c, s) {
+        if (s.connectionState == ConnectionState.waiting) {
+          return const Scaffold(body: Center(child: CircularProgressIndicator()));
+        }
+        if (s.data == null) {
+          Dados.i.parar();
+          if (modoWidget) return const WidgetSemConta();
+          return const TelaLogin();
+        }
+        if (modoWidget) return TelaWidget(key: ValueKey(s.data!.uid));
+        return Principal(key: ValueKey(s.data!.uid));
+      },
+    ),
+  );
 }
 
 const _menu = [
@@ -105,6 +105,8 @@ const _menu = [
   ('Agenda de trabalho', 'Trabalho', Icons.photo_camera_rounded),
   ('Financeiro do trabalho', 'Financeiro', Icons.insights_rounded),
   ('Meus gastos', 'Gastos', Icons.account_balance_wallet_rounded),
+  ('Mercado', 'Mercado', Icons.shopping_cart_rounded),
+  ('Lista de desejos', 'Desejos', Icons.favorite_rounded),
 ];
 
 class Principal extends StatefulWidget {
@@ -126,50 +128,66 @@ class _PrincipalState extends State<Principal> {
 
   // Sem "const" de propósito: assim a tela se redesenha quando os dados mudam.
   Widget _corpo() => switch (_tela) {
-        0 => TelaAgenda(),
-        1 => TelaTarefas(),
-        2 => TelaTrabalho(),
-        3 => TelaFinanceiro(),
-        _ => TelaGastos(),
-      };
+    0 => TelaAgenda(),
+    1 => TelaTarefas(),
+    2 => TelaTrabalho(),
+    3 => TelaFinanceiro(),
+    5 => TelaMercado(),
+    6 => TelaDesejos(),
+    _ => TelaGastos(),
+  };
 
   void _irParaTipo(String tipo, Map<String, dynamic> c) {
     final d = (c['data'] ?? c['semana'] ?? hoje()).toString();
     nav.irPara(d);
-    setState(() => _tela = switch (tipo) {
-          Tipo.compromisso => 0,
-          Tipo.tarefa => 1,
-          Tipo.trabalho => 2,
-          Tipo.gastoTrabalho => 3,
-          _ => 4,
-        });
+    setState(
+      () => _tela = switch (tipo) {
+        Tipo.compromisso => 0,
+        Tipo.tarefa => 1,
+        Tipo.trabalho => 2,
+        Tipo.gastoTrabalho => 3,
+        Tipo.gastoPessoal || Tipo.recebimento => 4,
+        _ => _tela,
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final largo = MediaQuery.sizeOf(context).width >= 760;
-    final conteudo = Column(children: [
-      SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(largo ? 40 : 16, largo ? 28 : 12, largo ? 40 : 16, 16),
-          child: Row(children: [
-            Expanded(child: BarraComando(aoEntender: _irParaTipo, naTelaTarefas: () => _tela == 1)),
-            if (!largo) ...[const SizedBox(width: 6), const _Conta(compacto: true)],
-          ]),
-        ),
-      ),
-      const _AvisoAtualizacao(),
-      Expanded(
-        child: ListenableBuilder(
-          listenable: Listenable.merge([Dados.i, nav]),
-          builder: (_, _) => Align(
-            alignment: Alignment.topLeft,
-            child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1240), child: _corpo()),
+    final conteudo = Column(
+      children: [
+        SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(largo ? 40 : 16, largo ? 28 : 12, largo ? 40 : 16, 16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: BarraComando(
+                    aoEntender: _irParaTipo,
+                    naTelaTarefas: () => _tela == 1,
+                    naTelaMercado: () => _tela == 5,
+                    aoMercado: () => setState(() => _tela = 5),
+                  ),
+                ),
+                if (!largo) ...[const SizedBox(width: 6), const _Conta(compacto: true)],
+              ],
+            ),
           ),
         ),
-      ),
-    ]);
+        const _AvisoAtualizacao(),
+        Expanded(
+          child: ListenableBuilder(
+            listenable: Listenable.merge([Dados.i, nav]),
+            builder: (_, _) => Align(
+              alignment: Alignment.topLeft,
+              child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1240), child: _corpo()),
+            ),
+          ),
+        ),
+      ],
+    );
 
     if (!largo) {
       return Scaffold(
@@ -183,67 +201,88 @@ class _PrincipalState extends State<Principal> {
           onDestinationSelected: (i) => setState(() => _tela = i),
           destinations: [
             for (final m in _menu)
-              NavigationDestination(icon: Icon(m.$3, color: Cores.apagado), selectedIcon: Icon(m.$3, color: Cores.destaque), label: m.$2),
+              NavigationDestination(
+                icon: Icon(m.$3, color: Cores.apagado),
+                selectedIcon: Icon(m.$3, color: Cores.destaque),
+                label: m.$2,
+              ),
           ],
         ),
       );
     }
 
     return Scaffold(
-      body: Row(children: [
-        Container(
-          width: 248,
-          decoration: BoxDecoration(
-            color: janelaTranslucida ? Cores.lateral.withValues(alpha: 0.55) : Cores.lateral,
-            border: Border(right: BorderSide(color: linhaFina, width: 0.8)),
-          ),
-          // no Mac os botões da janela ficam por cima da barra lateral
-          padding: EdgeInsets.fromLTRB(12, !kIsWeb && Platform.isMacOS ? 44 : 20, 12, 12),
-          child: SafeArea(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 18),
-                child: Row(children: [
-                  Container(
-                    width: 26,
-                    height: 26,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(color: Cores.destaque, borderRadius: BorderRadius.circular(8)),
-                    child: const Text('H', style: TextStyle(color: Cores.lateral, fontWeight: FontWeight.w700)),
-                  ),
-                  const SizedBox(width: 10),
-                  const Text('Assistente', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
-                ]),
-              ),
-              for (var i = 0; i < _menu.length; i++)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Material(
-                    color: i == _tela ? Cores.destaque.withValues(alpha: 0.14) : Colors.transparent,
-                    borderRadius: BorderRadius.circular(14),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onTap: () => setState(() => _tela = i),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                        child: Row(children: [
-                          Icon(_menu[i].$3, size: 21, color: i == _tela ? Cores.destaque : Cores.apagado),
-                          const SizedBox(width: 12),
-                          Text(_menu[i].$1,
-                              style: TextStyle(fontWeight: FontWeight.w500, color: i == _tela ? Cores.texto : Cores.apagado)),
-                        ]),
-                      ),
+      body: Row(
+        children: [
+          Container(
+            width: 248,
+            decoration: BoxDecoration(
+              color: janelaTranslucida ? Cores.lateral.withValues(alpha: 0.55) : Cores.lateral,
+              border: Border(right: BorderSide(color: linhaFina, width: 0.8)),
+            ),
+            // no Mac os botões da janela ficam por cima da barra lateral
+            padding: EdgeInsets.fromLTRB(12, !kIsWeb && Platform.isMacOS ? 44 : 20, 12, 12),
+            child: SafeArea(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 18),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 26,
+                          height: 26,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(color: Cores.destaque, borderRadius: BorderRadius.circular(8)),
+                          child: const Text(
+                            'H',
+                            style: TextStyle(color: Cores.lateral, fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        const Text('Assistente', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
+                      ],
                     ),
                   ),
-                ),
-              const Spacer(),
-              const _StatusSync(),
-              const _Conta(),
-            ]),
+                  for (var i = 0; i < _menu.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Material(
+                        color: i == _tela ? Cores.destaque.withValues(alpha: 0.14) : Colors.transparent,
+                        borderRadius: BorderRadius.circular(14),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(14),
+                          onTap: () => setState(() => _tela = i),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                            child: Row(
+                              children: [
+                                Icon(_menu[i].$3, size: 21, color: i == _tela ? Cores.destaque : Cores.apagado),
+                                const SizedBox(width: 12),
+                                Text(
+                                  _menu[i].$1,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w500,
+                                    color: i == _tela ? Cores.texto : Cores.apagado,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  const Spacer(),
+                  const _StatusSync(),
+                  const _Conta(),
+                ],
+              ),
+            ),
           ),
-        ),
-        Expanded(child: conteudo),
-      ]),
+          Expanded(child: conteudo),
+        ],
+      ),
     );
   }
 }
@@ -252,27 +291,30 @@ class _StatusSync extends StatelessWidget {
   const _StatusSync();
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Dados.i,
-        builder: (_, _) {
-          final ok = !Dados.i.offline && !Dados.i.carregando;
-          return Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            child: Row(children: [
-              Container(
-                  width: 8,
-                  height: 8,
-                  decoration: BoxDecoration(color: ok ? Cores.verde : Cores.amarelo, shape: BoxShape.circle)),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  Dados.i.carregando ? 'Sincronizando…' : (ok ? 'Sincronizado' : 'Sem internet: salvo no aparelho'),
-                  style: const TextStyle(fontSize: 13, color: Cores.apagado),
-                ),
+    listenable: Dados.i,
+    builder: (_, _) {
+      final ok = !Dados.i.offline && !Dados.i.carregando;
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Row(
+          children: [
+            Container(
+              width: 8,
+              height: 8,
+              decoration: BoxDecoration(color: ok ? Cores.verde : Cores.amarelo, shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                Dados.i.carregando ? 'Sincronizando…' : (ok ? 'Sincronizado' : 'Sem internet: salvo no aparelho'),
+                style: const TextStyle(fontSize: 13, color: Cores.apagado),
               ),
-            ]),
-          );
-        },
+            ),
+          ],
+        ),
       );
+    },
+  );
 }
 
 class _Conta extends StatelessWidget {
@@ -292,10 +334,9 @@ class _Conta extends StatelessWidget {
       final nova = await Atualizador.i.verificar();
       if (!context.mounted) return;
       if (!nova) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Você já está com a versão mais nova.'),
-          behavior: SnackBarBehavior.floating,
-        ));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Você já está com a versão mais nova.'), behavior: SnackBarBehavior.floating),
+        );
       }
     }
   }
@@ -327,12 +368,19 @@ class _Conta extends StatelessWidget {
             )
           : Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: Row(children: [
-                const Icon(Icons.person_outline, size: 18, color: Cores.apagado),
-                const SizedBox(width: 8),
-                Expanded(
-                    child: Text(email, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: Cores.apagado))),
-              ]),
+              child: Row(
+                children: [
+                  const Icon(Icons.person_outline, size: 18, color: Cores.apagado),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      email,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 13, color: Cores.apagado),
+                    ),
+                  ),
+                ],
+              ),
             ),
     );
   }
@@ -343,47 +391,64 @@ class _AvisoAtualizacao extends StatelessWidget {
   const _AvisoAtualizacao();
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-        listenable: Atualizador.i,
-        builder: (_, _) {
-          final a = Atualizador.i;
-          if (!a.temNova) return const SizedBox.shrink();
-          final largo = MediaQuery.sizeOf(context).width >= 760;
-          return Padding(
-            padding: EdgeInsets.fromLTRB(largo ? 40 : 16, 0, largo ? 40 : 16, 12),
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
-              decoration: BoxDecoration(
-                color: Cores.destaque.withValues(alpha: 0.14),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: Cores.destaque.withValues(alpha: 0.5)),
-              ),
-              child: Row(children: [
-                const Icon(Icons.system_update_rounded, color: Cores.destaque),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    a.baixando
-                        ? 'Baixando versão nova… ${(a.progresso * 100).round()}%'
-                        : (a.erro ?? 'Tem uma versão nova do app.'),
-                  ),
+    listenable: Atualizador.i,
+    builder: (_, _) {
+      final a = Atualizador.i;
+      if (!a.temNova) return const SizedBox.shrink();
+      final largo = MediaQuery.sizeOf(context).width >= 760;
+      return Padding(
+        padding: EdgeInsets.fromLTRB(largo ? 40 : 16, 0, largo ? 40 : 16, 12),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
+          decoration: BoxDecoration(
+            color: Cores.destaque.withValues(alpha: 0.14),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: Cores.destaque.withValues(alpha: 0.5)),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.system_update_rounded, color: Cores.destaque),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  a.baixando
+                      ? 'Baixando versão nova… ${(a.progresso * 100).round()}%'
+                      : (a.erro ?? 'Tem uma versão nova do app.'),
                 ),
-                if (!a.baixando) FilledButton(onPressed: a.instalar, child: const Text('Atualizar')),
-              ]),
-            ),
-          );
-        },
+              ),
+              if (!a.baixando) FilledButton(onPressed: a.instalar, child: const Text('Atualizar')),
+            ],
+          ),
+        ),
       );
+    },
+  );
 }
 
 /// Barra no topo: fale ou escreva um pedido. O app entende, abre o
 /// formulário já preenchido e você confere antes de salvar.
 class BarraComando extends StatefulWidget {
   final void Function(String tipo, Map<String, dynamic> campos) aoEntender;
+
   /// Na tela de Tarefas, o que não for trabalho ou gasto vira tarefa.
   final bool Function() naTelaTarefas;
+
+  /// Na tela do Mercado, tudo o que for dito vira item da lista.
+  final bool Function()? naTelaMercado;
+
+  /// Chamado quando a frase foi para a lista do mercado.
+  final VoidCallback? aoMercado;
+
   /// Versão menor, para o widget.
   final bool compacta;
-  const BarraComando({super.key, required this.aoEntender, required this.naTelaTarefas, this.compacta = false});
+  const BarraComando({
+    super.key,
+    required this.aoEntender,
+    required this.naTelaTarefas,
+    this.naTelaMercado,
+    this.aoMercado,
+    this.compacta = false,
+  });
   @override
   State<BarraComando> createState() => _BarraComandoState();
 }
@@ -403,6 +468,14 @@ class _BarraComandoState extends State<BarraComando> {
   Future<void> _executar() async {
     final t = _c.text.trim();
     if (t.isEmpty) return;
+    final mercado = pedidoDeMercado(t) ?? (widget.naTelaMercado?.call() == true ? t : null);
+    if (mercado != null) {
+      _c.clear();
+      adicionarAoMercado(mercado);
+      widget.aoMercado?.call();
+      aviso(context, 'Na lista do mercado: ${separarItens(mercado).join(', ')}');
+      return;
+    }
     final cmd = entender(t, preferirTarefa: widget.naTelaTarefas());
     _c.clear();
     widget.aoEntender(cmd.tipo, cmd.campos);
@@ -415,7 +488,8 @@ class _BarraComandoState extends State<BarraComando> {
       return;
     }
     try {
-      _vozPronta = _vozPronta ||
+      _vozPronta =
+          _vozPronta ||
           await _fala.initialize(
             onStatus: (s) {
               final ouvindo = s == 'listening';
@@ -430,10 +504,12 @@ class _BarraComandoState extends State<BarraComando> {
     }
     if (!mounted) return;
     if (!_vozPronta) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Não consegui usar o microfone. Confira a permissão nos ajustes do aparelho.'),
-        behavior: SnackBarBehavior.floating,
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Não consegui usar o microfone. Confira a permissão nos ajustes do aparelho.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
       return;
     }
     _c.clear();
@@ -448,50 +524,60 @@ class _BarraComandoState extends State<BarraComando> {
 
   @override
   Widget build(BuildContext context) => Container(
-        padding: widget.compacta ? const EdgeInsets.fromLTRB(4, 2, 2, 2) : const EdgeInsets.fromLTRB(10, 6, 6, 6),
-        decoration: BoxDecoration(
-          color: widget.compacta ? Cores.cartao.withValues(alpha: 0.7) : Cores.cartao,
-          borderRadius: BorderRadius.circular(30),
-          border: Border.all(
-              color: _ouvindo ? Cores.vermelho : (widget.compacta ? linhaFina : Cores.linha), width: widget.compacta ? 0.8 : 1),
-          boxShadow: widget.compacta
-              ? null
-              : [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 18, offset: const Offset(0, 6))],
-        ),
-        child: Row(children: [
-          Expanded(
-            child: TextField(
-              controller: _c,
-              onSubmitted: (_) => _executar(),
-              style: widget.compacta ? const TextStyle(fontSize: 12.5) : null,
-              decoration: InputDecoration(
-                hintText: widget.compacta ? 'Fale ou escreva…' : 'Fale ou escreva: coloque na agenda cortar o cabelo quarta às 10h',
-                filled: false,
-                border: InputBorder.none,
-                enabledBorder: InputBorder.none,
-                focusedBorder: InputBorder.none,
-                isDense: widget.compacta,
-                contentPadding: EdgeInsets.symmetric(horizontal: widget.compacta ? 8 : 10, vertical: widget.compacta ? 4 : 12),
+    padding: widget.compacta ? const EdgeInsets.fromLTRB(4, 2, 2, 2) : const EdgeInsets.fromLTRB(10, 6, 6, 6),
+    decoration: BoxDecoration(
+      color: widget.compacta ? Cores.cartao.withValues(alpha: 0.7) : Cores.cartao,
+      borderRadius: BorderRadius.circular(30),
+      border: Border.all(
+        color: _ouvindo ? Cores.vermelho : (widget.compacta ? linhaFina : Cores.linha),
+        width: widget.compacta ? 0.8 : 1,
+      ),
+      boxShadow: widget.compacta
+          ? null
+          : [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 18, offset: const Offset(0, 6))],
+    ),
+    child: Row(
+      children: [
+        Expanded(
+          child: TextField(
+            controller: _c,
+            onSubmitted: (_) => _executar(),
+            style: widget.compacta ? const TextStyle(fontSize: 12.5) : null,
+            decoration: InputDecoration(
+              hintText: widget.compacta
+                  ? 'Fale ou escreva…'
+                  : 'Fale ou escreva: coloque na agenda cortar o cabelo quarta às 10h',
+              filled: false,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              isDense: widget.compacta,
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: widget.compacta ? 8 : 10,
+                vertical: widget.compacta ? 4 : 12,
               ),
             ),
           ),
-          _BotaoRedondo(
-            icone: _ouvindo ? Icons.stop_rounded : Icons.mic_rounded,
-            fundo: _ouvindo ? Cores.vermelho : Cores.cartao2,
-            dica: _ouvindo ? 'Parar' : 'Falar',
-            onTap: _microfone,
-            lado: widget.compacta ? 22 : 44,
-          ),
-          SizedBox(width: widget.compacta ? 3 : 8),
-          _BotaoRedondo(
-              icone: Icons.arrow_upward_rounded,
-              fundo: Cores.destaque,
-              cor: Cores.lateral,
-              dica: 'Enviar',
-              onTap: _executar,
-              lado: widget.compacta ? 22 : 44),
-        ]),
-      );
+        ),
+        _BotaoRedondo(
+          icone: _ouvindo ? Icons.stop_rounded : Icons.mic_rounded,
+          fundo: _ouvindo ? Cores.vermelho : Cores.cartao2,
+          dica: _ouvindo ? 'Parar' : 'Falar',
+          onTap: _microfone,
+          lado: widget.compacta ? 22 : 44,
+        ),
+        SizedBox(width: widget.compacta ? 3 : 8),
+        _BotaoRedondo(
+          icone: Icons.arrow_upward_rounded,
+          fundo: Cores.destaque,
+          cor: Cores.lateral,
+          dica: 'Enviar',
+          onTap: _executar,
+          lado: widget.compacta ? 22 : 44,
+        ),
+      ],
+    ),
+  );
 }
 
 class _BotaoRedondo extends StatelessWidget {
@@ -501,19 +587,29 @@ class _BotaoRedondo extends StatelessWidget {
   final String dica;
   final VoidCallback onTap;
   final double lado;
-  const _BotaoRedondo(
-      {required this.icone, required this.fundo, this.cor, required this.dica, required this.onTap, this.lado = 44});
+  const _BotaoRedondo({
+    required this.icone,
+    required this.fundo,
+    this.cor,
+    required this.dica,
+    required this.onTap,
+    this.lado = 44,
+  });
   @override
   Widget build(BuildContext context) => Tooltip(
-        message: dica,
-        child: Material(
-          color: fundo,
-          shape: const CircleBorder(),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: onTap,
-            child: SizedBox(width: lado, height: lado, child: Icon(icone, size: lado * (lado < 30 ? 0.62 : 0.45), color: cor)),
-          ),
+    message: dica,
+    child: Material(
+      color: fundo,
+      shape: const CircleBorder(),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(
+          width: lado,
+          height: lado,
+          child: Icon(icone, size: lado * (lado < 30 ? 0.62 : 0.45), color: cor),
         ),
-      );
+      ),
+    ),
+  );
 }

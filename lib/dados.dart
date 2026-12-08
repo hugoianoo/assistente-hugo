@@ -16,6 +16,8 @@ class Tipo {
   static const gastoPessoal = 'pexp';
   static const recebimento = 'pinc';
   static const nota = 'nota';
+  static const mercado = 'mkt';
+  static const desejo = 'wish';
 }
 
 /// Um registro qualquer: compromisso, tarefa, trabalho, gasto ou recebimento.
