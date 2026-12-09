@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'contas.dart';
 import 'comum.dart';
 import 'dados.dart';
 import 'formularios.dart';
@@ -77,44 +76,65 @@ class TelaAgenda extends StatelessWidget {
     final sd = dataDe(nav.dia);
     final lista = itensDoDia(nav.dia);
 
-    return ListView(padding: _pad(context), children: [
-      Cabecalho('Agenda do mês', acoes: [
-        Paginador(nomeMes(m), () => nav.mudarMes(-1), () => nav.mudarMes(1)),
-        Botao('+ Compromisso', () => editar(context, Tipo.compromisso, iniciais: {'data': nav.dia})),
-      ]),
-      Row(children: [
-        for (final d in diasCurtos)
-          Expanded(child: Center(child: Text(d, style: const TextStyle(fontSize: 13, color: Cores.apagado)))),
-      ]),
-      const SizedBox(height: 6),
-      for (var w = 0; w < semanas; w++)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 6),
-          child: Row(children: [
-            for (var k = 0; k < 7; k++)
-              Expanded(child: _Dia(DateTime(inicio.year, inicio.month, inicio.day + w * 7 + k), estreito)),
-          ]),
+    return ListView(
+      padding: _pad(context),
+      children: [
+        Cabecalho(
+          'Agenda do mês',
+          acoes: [
+            Paginador(nomeMes(m), () => nav.mudarMes(-1), () => nav.mudarMes(1)),
+            Botao('+ Compromisso', () => editar(context, Tipo.compromisso, iniciais: {'data': nav.dia})),
+          ],
         ),
-      Subtitulo('${maiuscula(diasLongos[sd.weekday - 1])}, ${sd.day} de ${meses[sd.month - 1]}'),
-      if (lista.isEmpty) const Vazio('Nada marcado neste dia.'),
-      for (final e in lista)
-        Linha(
-          // em dias do meio de um evento longo, a hora de início não vale: mostra "dia todo"
-          esquerda: Hora(e.data == nav.dia ? e.hora : (e.dataFim == nav.dia && e.txt('fim').isNotEmpty ? '–${e.txt('fim')}' : 'todo')),
-          titulo: e.titulo,
-          sub: [
-            if (e.tipo == Tipo.trabalho) 'Trabalho',
-            if (e.dataFim != e.data) _periodo(e),
-            if (e.tipo == Tipo.trabalho && e.txt('local').isNotEmpty) e.txt('local'),
-            if (Dados.i.choque(e).$1 > 0) textoChoque(Dados.i.choque(e).$2),
-          ].join(' · '),
-          direita: Row(mainAxisSize: MainAxisSize.min, children: [
-            AlertaChoque(Dados.i.choque(e).$1),
-            if (e.tipo == Tipo.trabalho) ...[const SizedBox(width: 8), const _EtiquetaTrabalho()],
-          ]),
-          onTap: () => abrirItem(context, e),
+        Row(
+          children: [
+            for (final d in diasCurtos)
+              Expanded(
+                child: Center(
+                  child: Text(d, style: const TextStyle(fontSize: 13, color: Cores.apagado)),
+                ),
+              ),
+          ],
         ),
-    ]);
+        const SizedBox(height: 6),
+        for (var w = 0; w < semanas; w++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(
+              children: [
+                for (var k = 0; k < 7; k++)
+                  Expanded(child: _Dia(DateTime(inicio.year, inicio.month, inicio.day + w * 7 + k), estreito)),
+              ],
+            ),
+          ),
+        Subtitulo('${maiuscula(diasLongos[sd.weekday - 1])}, ${sd.day} de ${meses[sd.month - 1]}'),
+        if (lista.isEmpty) const Vazio('Nada marcado neste dia.'),
+        for (final e in lista)
+          Linha(
+            // em dias do meio de um evento longo, a hora de início não vale: mostra "dia todo"
+            esquerda: Hora(
+              e.data == nav.dia
+                  ? e.hora
+                  : (e.dataFim == nav.dia && e.txt('fim').isNotEmpty ? '–${e.txt('fim')}' : 'todo'),
+            ),
+            titulo: e.titulo,
+            sub: [
+              if (e.tipo == Tipo.trabalho) 'Trabalho',
+              if (e.dataFim != e.data) _periodo(e),
+              if (e.tipo == Tipo.trabalho && e.txt('local').isNotEmpty) e.txt('local'),
+              if (Dados.i.choque(e).$1 > 0) textoChoque(Dados.i.choque(e).$2),
+            ].join(' · '),
+            direita: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AlertaChoque(Dados.i.choque(e).$1),
+                if (e.tipo == Tipo.trabalho) ...[const SizedBox(width: 8), const _EtiquetaTrabalho()],
+              ],
+            ),
+            onTap: () => abrirItem(context, e),
+          ),
+      ],
+    );
   }
 }
 
@@ -139,7 +159,10 @@ class _Dia extends StatelessWidget {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),
             side: BorderSide(
-                color: sel ? Cores.destaque : (choque > 0 ? corDoChoque(choque).withValues(alpha: 0.7) : Colors.transparent)),
+              color: sel
+                  ? Cores.destaque
+                  : (choque > 0 ? corDoChoque(choque).withValues(alpha: 0.7) : Colors.transparent),
+            ),
           ),
           child: InkWell(
             borderRadius: BorderRadius.circular(10),
@@ -148,34 +171,54 @@ class _Dia extends StatelessWidget {
               height: estreito ? 58 : 104,
               child: Padding(
                 padding: const EdgeInsets.all(5),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    Container(
-                      width: 24,
-                      height: 24,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(color: ehHoje ? Cores.destaque : null, shape: BoxShape.circle),
-                      child: Text('${d.day}',
-                          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ehHoje ? Cores.lateral : null)),
-                    ),
-                    const Spacer(),
-                    AlertaChoque(choque, tamanho: estreito ? 13 : 16),
-                  ]),
-                  const SizedBox(height: 3),
-                  if (estreito)
-                    Wrap(spacing: 3, runSpacing: 3, children: [
-                      for (final e in its.take(4))
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
                         Container(
-                            width: 7,
-                            height: 7,
-                            decoration: BoxDecoration(
-                                color: e.tipo == Tipo.trabalho ? Cores.trabalho : Cores.apagado, shape: BoxShape.circle)),
-                    ])
-                  else ...[
-                    for (final e in its.take(3)) _Chip('${e.hora.isNotEmpty ? '${e.hora} ' : ''}${e.titulo}', e.tipo == Tipo.trabalho),
-                    if (its.length > 3) Text('+${its.length - 3}', style: const TextStyle(fontSize: 12, color: Cores.apagado)),
+                          width: 24,
+                          height: 24,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(color: ehHoje ? Cores.destaque : null, shape: BoxShape.circle),
+                          child: Text(
+                            '${d.day}',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: ehHoje ? Cores.lateral : null,
+                            ),
+                          ),
+                        ),
+                        const Spacer(),
+                        AlertaChoque(choque, tamanho: estreito ? 13 : 16),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    if (estreito)
+                      Wrap(
+                        spacing: 3,
+                        runSpacing: 3,
+                        children: [
+                          for (final e in its.take(4))
+                            Container(
+                              width: 7,
+                              height: 7,
+                              decoration: BoxDecoration(
+                                color: e.tipo == Tipo.trabalho ? Cores.trabalho : Cores.apagado,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                        ],
+                      )
+                    else ...[
+                      for (final e in its.take(3))
+                        _Chip('${e.hora.isNotEmpty ? '${e.hora} ' : ''}${e.titulo}', e.tipo == Tipo.trabalho),
+                      if (its.length > 3)
+                        Text('+${its.length - 3}', style: const TextStyle(fontSize: 12, color: Cores.apagado)),
+                    ],
                   ],
-                ]),
+                ),
               ),
             ),
           ),
@@ -191,28 +234,30 @@ class _Chip extends StatelessWidget {
   const _Chip(this.t, this.trabalho);
   @override
   Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.only(bottom: 3),
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        width: double.infinity,
-        decoration: BoxDecoration(
-          color: trabalho ? Cores.trabalho.withValues(alpha: .22) : Cores.cartao2,
-          borderRadius: BorderRadius.circular(5),
-        ),
-        child: Text(t,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12, color: trabalho ? const Color(0xFFCFE1F7) : null)),
-      );
+    margin: const EdgeInsets.only(bottom: 3),
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+    width: double.infinity,
+    decoration: BoxDecoration(
+      color: trabalho ? Cores.trabalho.withValues(alpha: .22) : Cores.cartao2,
+      borderRadius: BorderRadius.circular(5),
+    ),
+    child: Text(
+      t,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextStyle(fontSize: 12, color: trabalho ? const Color(0xFFCFE1F7) : null),
+    ),
+  );
 }
 
 class _EtiquetaTrabalho extends StatelessWidget {
   const _EtiquetaTrabalho();
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-        decoration: BoxDecoration(color: Cores.trabalho.withValues(alpha: .22), borderRadius: BorderRadius.circular(6)),
-        child: const Text('foto/vídeo', style: TextStyle(fontSize: 12, color: Color(0xFFCFE1F7))),
-      );
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+    decoration: BoxDecoration(color: Cores.trabalho.withValues(alpha: .22), borderRadius: BorderRadius.circular(6)),
+    child: const Text('foto/vídeo', style: TextStyle(fontSize: 12, color: Color(0xFFCFE1F7))),
+  );
 }
 
 // ======================= 2. Tarefas da semana =======================
@@ -256,62 +301,65 @@ class _TelaTarefasState extends State<TelaTarefas> {
         return f != 0 ? f : numero(a.d['criado']).compareTo(numero(b.d['criado']));
       });
     final feitas = ts.where((t) => t.feita).length;
-    return ListView(padding: _pad(context), children: [
-      Cabecalho('Tarefas da semana', acoes: [
-        Paginador(rotuloSemana(nav.semana), () => nav.mudarSemana(-1), () => nav.mudarSemana(1)),
-      ]),
-      Row(children: [
-        Expanded(
-          child: TextField(
-            controller: _c,
-            focusNode: _foco,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(hintText: 'Nova tarefa (ex.: lavar roupa)'),
-            onSubmitted: (_) => _adicionar(),
-          ),
+    return ListView(
+      padding: _pad(context),
+      children: [
+        Cabecalho(
+          'Tarefas da semana',
+          acoes: [Paginador(rotuloSemana(nav.semana), () => nav.mudarSemana(-1), () => nav.mudarSemana(1))],
         ),
-        const SizedBox(width: 8),
-        Botao('Adicionar', _adicionar),
-        const SizedBox(width: 4),
-        IconButton(
-          tooltip: 'Tarefa com horário',
-          icon: const Icon(Icons.alarm_add, color: Cores.destaque),
-          onPressed: () {
-            final t = _c.text.trim();
-            _c.clear();
-            editar(context, Tipo.tarefa, iniciais: {'titulo': t, 'semana': iso(nav.semana)});
-          },
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _c,
+                focusNode: _foco,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(hintText: 'Nova tarefa (ex.: lavar roupa)'),
+                onSubmitted: (_) => _adicionar(),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Botao('Adicionar', _adicionar),
+            const SizedBox(width: 4),
+            IconButton(
+              tooltip: 'Tarefa com horário',
+              icon: const Icon(Icons.alarm_add, color: Cores.destaque),
+              onPressed: () {
+                final t = _c.text.trim();
+                _c.clear();
+                editar(context, Tipo.tarefa, iniciais: {'titulo': t, 'semana': iso(nav.semana)});
+              },
+            ),
+          ],
         ),
-      ]),
-      const SizedBox(height: 12),
-      if (ts.isEmpty) const Vazio('Nenhuma tarefa nesta semana.'),
-      for (final t in ts)
-        Linha(
-          esquerda: SizedBox(
-            width: 28,
-            child: Checkbox(
-              value: t.feita,
-              onChanged: (v) => Dados.i.salvar(t.id, {...t.d, 'feita': v ?? false}),
+        const SizedBox(height: 12),
+        if (ts.isEmpty) const Vazio('Nenhuma tarefa nesta semana.'),
+        for (final t in ts)
+          Linha(
+            esquerda: SizedBox(
+              width: 28,
+              child: Checkbox(value: t.feita, onChanged: (v) => Dados.i.salvar(t.id, {...t.d, 'feita': v ?? false})),
+            ),
+            titulo: t.titulo,
+            riscado: t.feita,
+            sub: t.txt('hora').isEmpty
+                ? null
+                : '⏰ ${diasCurtos[dataDe(t.data).weekday - 1]} ${dataDe(t.data).day} · ${t.txt('hora')}',
+            onTap: () => editar(context, Tipo.tarefa, id: t.id),
+            direita: IconButton(
+              tooltip: 'Apagar',
+              icon: const Icon(Icons.close, color: Cores.apagado, size: 20),
+              onPressed: () => apagarComDesfazer(context, t.id),
             ),
           ),
-          titulo: t.titulo,
-          riscado: t.feita,
-          sub: t.txt('hora').isEmpty
-              ? null
-              : '⏰ ${diasCurtos[dataDe(t.data).weekday - 1]} ${dataDe(t.data).day} · ${t.txt('hora')}',
-          onTap: () => editar(context, Tipo.tarefa, id: t.id),
-          direita: IconButton(
-            tooltip: 'Apagar',
-            icon: const Icon(Icons.close, color: Cores.apagado, size: 20),
-            onPressed: () => apagarComDesfazer(context, t.id),
+        if (ts.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text('$feitas de ${ts.length} feitas', style: const TextStyle(color: Cores.apagado)),
           ),
-        ),
-      if (ts.isNotEmpty)
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Text('$feitas de ${ts.length} feitas', style: const TextStyle(color: Cores.apagado)),
-        ),
-    ]);
+      ],
+    );
   }
 }
 
@@ -329,18 +377,26 @@ class TelaTrabalho extends StatelessWidget {
     Widget coluna(DateTime d) {
       final ds = iso(d);
       final dj = js.where((j) => j.ocupa(ds)).toList();
-      final rotulo = Text('${diasCurtos[d.weekday - 1]} ${d.day}',
-          style: TextStyle(fontSize: 13, color: ds == hoje() ? Cores.destaque : Cores.apagado, fontWeight: FontWeight.w500));
+      final rotulo = Text(
+        '${diasCurtos[d.weekday - 1]} ${d.day}',
+        style: TextStyle(
+          fontSize: 13,
+          color: ds == hoje() ? Cores.destaque : Cores.apagado,
+          fontWeight: FontWeight.w500,
+        ),
+      );
       final itens = dj.isEmpty
           ? [const Text('livre', style: TextStyle(fontSize: 13, color: Cores.apagado))]
           : [
               for (final j in dj)
                 InkWell(
                   onTap: () => detalheTrabalho(context, j.id),
-                  child: Row(children: [
-                    Expanded(child: _Chip('${j.hora.isNotEmpty ? '${j.hora} ' : ''}${j.titulo}', true)),
-                    AlertaChoque(Dados.i.choque(j).$1, tamanho: 16),
-                  ]),
+                  child: Row(
+                    children: [
+                      Expanded(child: _Chip('${j.hora.isNotEmpty ? '${j.hora} ' : ''}${j.titulo}', true)),
+                      AlertaChoque(Dados.i.choque(j).$1, tamanho: 16),
+                    ],
+                  ),
                 ),
             ];
       return Container(
@@ -348,50 +404,72 @@ class TelaTrabalho extends StatelessWidget {
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(10)),
         child: estreito
-            ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SizedBox(width: 64, child: rotulo),
-                Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: itens)),
-              ])
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(width: 64, child: rotulo),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: itens),
+                  ),
+                ],
+              )
             : ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 90),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [rotulo, const SizedBox(height: 4), ...itens]),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [rotulo, const SizedBox(height: 4), ...itens],
+                ),
               ),
       );
     }
 
-    return ListView(padding: _pad(context), children: [
-      Cabecalho('Agenda de trabalho', acoes: [
-        Botao('+ Trabalho', () => editar(context, Tipo.trabalho, iniciais: {'data': hoje()})),
-      ]),
-      Subtitulo('Semana', acoes: [
-        Paginador(rotuloSemana(nav.semana), () => nav.mudarSemana(-1), () => nav.mudarSemana(1)),
-      ]),
-      if (estreito)
-        Column(children: [for (final d in dias) coluna(d)])
-      else
-        IntrinsicHeight(
-          child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [for (final d in dias) Expanded(child: coluna(d))]),
+    return ListView(
+      padding: _pad(context),
+      children: [
+        Cabecalho(
+          'Agenda de trabalho',
+          acoes: [
+            Botao('+ Trabalho', () => editar(context, Tipo.trabalho, iniciais: {'data': hoje()})),
+          ],
         ),
-      Subtitulo('Trabalhos do mês', acoes: [
-        Paginador(nomeMes(nav.mes), () => nav.mudarMes(-1), () => nav.mudarMes(1)),
-      ]),
-      if (doMes.isEmpty) const Vazio('Nenhum trabalho neste mês.'),
-      for (final j in doMes)
-        Linha(
-          esquerda: Hora(diaMes(j.data)),
-          titulo: j.titulo,
-          sub: [
-            horarioTrabalho(j),
-            if (j.txt('local').isNotEmpty) j.txt('local'),
-          ].where((e) => e.isNotEmpty).join(' · '),
-          direita: Row(mainAxisSize: MainAxisSize.min, children: [
-            AlertaChoque(Dados.i.choque(j).$1),
-            const SizedBox(width: 8),
-            Valor(j.valor('cobrado'), Cores.verde),
-          ]),
-          onTap: () => detalheTrabalho(context, j.id),
+        Subtitulo(
+          'Semana',
+          acoes: [Paginador(rotuloSemana(nav.semana), () => nav.mudarSemana(-1), () => nav.mudarSemana(1))],
         ),
-    ]);
+        if (estreito)
+          Column(children: [for (final d in dias) coluna(d)])
+        else
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [for (final d in dias) Expanded(child: coluna(d))],
+            ),
+          ),
+        Subtitulo(
+          'Trabalhos do mês',
+          acoes: [Paginador(nomeMes(nav.mes), () => nav.mudarMes(-1), () => nav.mudarMes(1))],
+        ),
+        if (doMes.isEmpty) const Vazio('Nenhum trabalho neste mês.'),
+        for (final j in doMes)
+          Linha(
+            esquerda: Hora(diaMes(j.data)),
+            titulo: j.titulo,
+            sub: [
+              horarioTrabalho(j),
+              if (j.txt('local').isNotEmpty) j.txt('local'),
+            ].where((e) => e.isNotEmpty).join(' · '),
+            direita: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AlertaChoque(Dados.i.choque(j).$1),
+                const SizedBox(width: 8),
+                Valor(j.valor('cobrado'), Cores.verde),
+              ],
+            ),
+            onTap: () => detalheTrabalho(context, j.id),
+          ),
+      ],
+    );
   }
 }
 
@@ -412,12 +490,20 @@ void detalheTrabalho(BuildContext context, String id) {
   final d = dataDe(j.data);
   final sobra = j.valor('cobrado') - j.valor('freela');
   final linhas = <(String, Widget)>[
-    ('Início', Text('${diasLongos[d.weekday - 1]}, ${d.day} de ${meses[d.month - 1]}${j.txt('inicio').isNotEmpty ? ' às ${j.txt('inicio')}' : ''}')),
+    (
+      'Início',
+      Text(
+        '${diasLongos[d.weekday - 1]}, ${d.day} de ${meses[d.month - 1]}${j.txt('inicio').isNotEmpty ? ' às ${j.txt('inicio')}' : ''}',
+      ),
+    ),
     if (j.dataFim != j.data || j.txt('fim').isNotEmpty)
-      ('Término', Text(() {
-        final f = dataDe(j.dataFim);
-        return '${diasLongos[f.weekday - 1]}, ${f.day} de ${meses[f.month - 1]}${j.txt('fim').isNotEmpty ? ' às ${j.txt('fim')}' : ''}';
-      }())),
+      (
+        'Término',
+        Text(() {
+          final f = dataDe(j.dataFim);
+          return '${diasLongos[f.weekday - 1]}, ${f.day} de ${meses[f.month - 1]}${j.txt('fim').isNotEmpty ? ' às ${j.txt('fim')}' : ''}';
+        }()),
+      ),
     if (j.txt('local').isNotEmpty) ('Local', Text(j.txt('local'))),
     if (j.txt('endereco').isNotEmpty) ('Endereço', SelectableText(j.txt('endereco'))),
     ('Cobrei', Valor(j.valor('cobrado'), Cores.verde)),
@@ -427,33 +513,49 @@ void detalheTrabalho(BuildContext context, String id) {
   showDialog(
     context: context,
     builder: (c) => AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24), side: const BorderSide(color: Cores.linha)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: const BorderSide(color: Cores.linha),
+      ),
       title: Text(j.titulo),
       content: SizedBox(
         width: 460,
         child: SingleChildScrollView(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            for (final (r, v) in linhas)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  SizedBox(width: 100, child: Text(r, style: const TextStyle(color: Cores.apagado))),
-                  Expanded(child: v),
-                ]),
-              ),
-            if (j.txt('obs').isNotEmpty)
-              Container(
-                margin: const EdgeInsets.only(top: 6),
-                padding: const EdgeInsets.all(12),
-                width: double.infinity,
-                decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(10)),
-                child: Text(j.txt('obs')),
-              ),
-          ]),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final (r, v) in linhas)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        width: 100,
+                        child: Text(r, style: const TextStyle(color: Cores.apagado)),
+                      ),
+                      Expanded(child: v),
+                    ],
+                  ),
+                ),
+              if (j.txt('obs').isNotEmpty)
+                Container(
+                  margin: const EdgeInsets.only(top: 6),
+                  padding: const EdgeInsets.all(12),
+                  width: double.infinity,
+                  decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(10)),
+                  child: Text(j.txt('obs')),
+                ),
+            ],
+          ),
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(c), child: const Text('Fechar', style: TextStyle(color: Cores.texto))),
+        TextButton(
+          onPressed: () => Navigator.pop(c),
+          child: const Text('Fechar', style: TextStyle(color: Cores.texto)),
+        ),
         FilledButton(
           onPressed: () {
             Navigator.pop(c);
@@ -472,39 +574,53 @@ class TelaFinanceiro extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = Dados.i.trabalhoDoMes(mesDe(nav.mes));
-    return ListView(padding: _pad(context), children: [
-      Cabecalho('Financeiro do trabalho', acoes: [
-        Paginador(nomeMes(nav.mes), () => nav.mudarMes(-1), () => nav.mudarMes(1)),
-      ]),
-      Grade([
-        Numero('Trabalhos no mês', Text('${r.trabalhos.length}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600))),
-        Numero('Total recebido', Valor(r.recebido, Cores.verde, tamanho: 22)),
-        Numero('Pago a freelancers', Valor(r.freelas, Cores.vermelho, tamanho: 22)),
-        Numero('Gastos do dia a dia', Valor(r.gastosDia, Cores.vermelho, tamanho: 22)),
-      ]),
-      Destaque('Lucro do mês', r.lucro),
-      const Subtitulo('Trabalhos'),
-      if (r.trabalhos.isEmpty) const Vazio('Nenhum trabalho neste mês.'),
-      for (final j in r.trabalhos)
-        Linha(
-          esquerda: Hora(diaMes(j.data)),
-          titulo: j.titulo,
-          sub: 'Freelancer ${reais(j.valor('freela'))}',
-          direita: Valor(j.valor('cobrado'), Cores.verde),
-          onTap: () => detalheTrabalho(context, j.id),
+    return ListView(
+      padding: _pad(context),
+      children: [
+        Cabecalho(
+          'Financeiro do trabalho',
+          acoes: [Paginador(nomeMes(nav.mes), () => nav.mudarMes(-1), () => nav.mudarMes(1))],
         ),
-      Subtitulo('Gastos do dia a dia', acoes: [
-        Botao('+ Gasto', () => editar(context, Tipo.gastoTrabalho, iniciais: {'data': hoje()}), cor: Cores.vermelho),
-      ]),
-      if (r.gastos.isEmpty) const Vazio('Nenhum gasto neste mês.'),
-      for (final g in r.gastos)
-        Linha(
-          esquerda: Hora(diaMes(g.data)),
-          titulo: g.titulo,
-          direita: Valor(g.valor('valor'), Cores.vermelho),
-          onTap: () => editar(context, Tipo.gastoTrabalho, id: g.id),
+        Grade([
+          Numero(
+            'Trabalhos no mês',
+            Text('${r.trabalhos.length}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600)),
+          ),
+          Numero('Total recebido', Valor(r.recebido, Cores.verde, tamanho: 22)),
+          Numero('Pago a freelancers', Valor(r.freelas, Cores.vermelho, tamanho: 22)),
+          Numero('Gastos do dia a dia', Valor(r.gastosDia, Cores.vermelho, tamanho: 22)),
+        ]),
+        Destaque('Lucro do mês', r.lucro),
+        const Subtitulo('Trabalhos'),
+        if (r.trabalhos.isEmpty) const Vazio('Nenhum trabalho neste mês.'),
+        for (final j in r.trabalhos)
+          Linha(
+            esquerda: Hora(diaMes(j.data)),
+            titulo: j.titulo,
+            sub: 'Freelancer ${reais(j.valor('freela'))}',
+            direita: Valor(j.valor('cobrado'), Cores.verde),
+            onTap: () => detalheTrabalho(context, j.id),
+          ),
+        Subtitulo(
+          'Gastos do dia a dia',
+          acoes: [
+            Botao(
+              '+ Gasto',
+              () => editar(context, Tipo.gastoTrabalho, iniciais: {'data': hoje()}),
+              cor: Cores.vermelho,
+            ),
+          ],
         ),
-    ]);
+        if (r.gastos.isEmpty) const Vazio('Nenhum gasto neste mês.'),
+        for (final g in r.gastos)
+          Linha(
+            esquerda: Hora(diaMes(g.data)),
+            titulo: g.titulo,
+            direita: Valor(g.valor('valor'), Cores.vermelho),
+            onTap: () => editar(context, Tipo.gastoTrabalho, id: g.id),
+          ),
+      ],
+    );
   }
 }
 
@@ -529,53 +645,75 @@ class TelaGastos extends StatelessWidget {
     final maior = cats.isEmpty ? 1.0 : cats.first.value;
     final lanc = [...rs, ...gs]..sort((a, b) => Dados.porData(b, a));
 
-    return ListView(padding: _pad(context), children: [
-      Cabecalho('Meus gastos', acoes: [
-        Paginador(nomeMes(nav.mes), () => nav.mudarMes(-1), () => nav.mudarMes(1)),
-      ]),
-      Grade([
-        Numero('Lucro do trabalho', Valor(trab.lucro, Cores.doSaldo(trab.lucro), tamanho: 22)),
-        Numero('Outros recebimentos', Valor(recebi, Cores.verde, tamanho: 22)),
-        Numero('Gastei', Valor(gastei, Cores.vermelho, tamanho: 22)),
-      ]),
-      Destaque('Sobrou no mês', sobrou),
-      SecaoContas(mes),
-      Subtitulo('Por categoria', acoes: [
-        Botao('+ Recebi', () => editar(context, Tipo.recebimento, iniciais: {'data': hoje()}), cor: Cores.verde),
-        Botao('+ Gastei', () => editar(context, Tipo.gastoPessoal, iniciais: {'data': hoje()}), cor: Cores.vermelho),
-      ]),
-      if (cats.isEmpty) const Vazio('Nenhum gasto neste mês.'),
-      for (final c in cats)
-        Container(
-          margin: const EdgeInsets.only(bottom: 8),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(12)),
-          child: Column(children: [
-            Row(children: [Expanded(child: Text(c.key)), Valor(c.value, Cores.vermelho)]),
-            const SizedBox(height: 8),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: c.value / maior,
-                minHeight: 8,
-                color: Cores.vermelho,
-                backgroundColor: Cores.cartao2,
+    return ListView(
+      padding: _pad(context),
+      children: [
+        Cabecalho('Meus gastos', acoes: [Paginador(nomeMes(nav.mes), () => nav.mudarMes(-1), () => nav.mudarMes(1))]),
+        Grade([
+          Numero('Lucro do trabalho', Valor(trab.lucro, Cores.doSaldo(trab.lucro), tamanho: 22)),
+          Numero('Outros recebimentos', Valor(recebi, Cores.verde, tamanho: 22)),
+          Numero('Gastei', Valor(gastei, Cores.vermelho, tamanho: 22)),
+        ]),
+        Destaque('Sobrou no mês', sobrou),
+        Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              Botao('+ Recebi', () => editar(context, Tipo.recebimento, iniciais: {'data': hoje()}), cor: Cores.verde),
+              Botao(
+                '+ Gastei',
+                () => editar(context, Tipo.gastoPessoal, iniciais: {'data': hoje()}),
+                cor: Cores.vermelho,
               ),
+            ],
+          ),
+        ),
+        const Subtitulo('Por categoria'),
+        if (cats.isEmpty) const Vazio('Nenhum gasto neste mês.'),
+        for (final c in cats)
+          Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: Cores.cartao, borderRadius: BorderRadius.circular(12)),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: Text(c.key)),
+                    Valor(c.value, Cores.vermelho),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: c.value / maior,
+                    minHeight: 8,
+                    color: Cores.vermelho,
+                    backgroundColor: Cores.cartao2,
+                  ),
+                ),
+              ],
             ),
-          ]),
-        ),
-      const Subtitulo('Lançamentos'),
-      if (lanc.isEmpty) const Vazio('Nada lançado neste mês.'),
-      for (final g in lanc)
-        Linha(
-          esquerda: Hora(diaMes(g.data)),
-          titulo: g.titulo,
-          sub: g.tipo == Tipo.recebimento ? 'Recebimento' : g.txt('cat'),
-          direita: Valor(g.valor('valor'), g.tipo == Tipo.recebimento ? Cores.verde : Cores.vermelho,
-              prefixo: g.tipo == Tipo.recebimento ? '+ ' : '− '),
-          onTap: () => editar(context, g.tipo, id: g.id),
-        ),
-    ]);
+          ),
+        const Subtitulo('Lançamentos'),
+        if (lanc.isEmpty) const Vazio('Nada lançado neste mês.'),
+        for (final g in lanc)
+          Linha(
+            esquerda: Hora(diaMes(g.data)),
+            titulo: g.titulo,
+            sub: g.tipo == Tipo.recebimento ? 'Recebimento' : g.txt('cat'),
+            direita: Valor(
+              g.valor('valor'),
+              g.tipo == Tipo.recebimento ? Cores.verde : Cores.vermelho,
+              prefixo: g.tipo == Tipo.recebimento ? '+ ' : '− ',
+            ),
+            onTap: () => editar(context, g.tipo, id: g.id),
+          ),
+      ],
+    );
   }
 }
 

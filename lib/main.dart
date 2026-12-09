@@ -15,6 +15,7 @@ import 'assinaturas.dart';
 import 'atualizador.dart';
 import 'comum.dart';
 import 'compras.dart';
+import 'contas.dart';
 import 'dados.dart';
 import 'lembretes.dart';
 import 'firebase_options.dart';
@@ -100,16 +101,34 @@ class AssistenteApp extends StatelessWidget {
   );
 }
 
+/// Itens do menu: (chave, nome no menu lateral, nome curto no celular, ícone).
 const _menu = [
-  ('Agenda do mês', 'Agenda', Icons.calendar_month_rounded),
-  ('Tarefas da semana', 'Tarefas', Icons.task_alt_rounded),
-  ('Agenda de trabalho', 'Trabalho', Icons.photo_camera_rounded),
-  ('Financeiro do trabalho', 'Financeiro', Icons.insights_rounded),
-  ('Meus gastos', 'Gastos', Icons.account_balance_wallet_rounded),
-  ('Mercado', 'Mercado', Icons.shopping_cart_rounded),
-  ('Lista de desejos', 'Desejos', Icons.favorite_rounded),
-  ('Assinaturas', 'Assinaturas', Icons.autorenew_rounded),
+  ('agenda', 'Agenda do mês', 'Agenda', Icons.calendar_month_rounded),
+  ('tarefas', 'Tarefas da semana', 'Tarefas', Icons.task_alt_rounded),
+  ('trabalho', 'Agenda de trabalho', 'Trabalho', Icons.photo_camera_rounded),
+  ('financeiro', 'Financeiro do trabalho', 'Financeiro', Icons.insights_rounded),
+  ('gastos', 'Meus gastos', 'Gastos', Icons.account_balance_wallet_rounded),
+  ('recorrentes', 'Gastos recorrentes', 'Recorrentes', Icons.event_repeat_rounded),
+  ('assinaturas', 'Assinaturas', 'Assinaturas', Icons.autorenew_rounded),
+  ('mercado', 'Mercado', 'Mercado', Icons.shopping_cart_rounded),
+  ('desejos', 'Lista de desejos', 'Desejos', Icons.favorite_rounded),
 ];
+
+/// A ordem do menu fica salva na nuvem (vale em todos os aparelhos).
+const _idOrdemMenu = 'config_menu';
+
+List<(String, String, String, IconData)> _menuNaOrdem() {
+  final salva = (Dados.i.pegar(_idOrdemMenu)?.d['ordem'] as List?)?.cast<String>() ?? const [];
+  final r = <(String, String, String, IconData)>[];
+  for (final k in salva) {
+    final m = _menu.where((e) => e.$1 == k).firstOrNull;
+    if (m != null) r.add(m);
+  }
+  for (final m in _menu) {
+    if (!r.contains(m)) r.add(m);
+  }
+  return r;
+}
 
 class Principal extends StatefulWidget {
   const Principal({super.key});
@@ -118,7 +137,7 @@ class Principal extends StatefulWidget {
 }
 
 class _PrincipalState extends State<Principal> {
-  int _tela = 0;
+  String _tela = 'agenda';
 
   @override
   void initState() {
@@ -131,14 +150,15 @@ class _PrincipalState extends State<Principal> {
 
   // Sem "const" de propósito: assim a tela se redesenha quando os dados mudam.
   Widget _corpo() => switch (_tela) {
-    0 => TelaAgenda(),
-    1 => TelaTarefas(),
-    2 => TelaTrabalho(),
-    3 => TelaFinanceiro(),
-    5 => TelaMercado(),
-    6 => TelaDesejos(),
-    7 => TelaAssinaturas(),
-    _ => TelaGastos(),
+    'tarefas' => TelaTarefas(),
+    'trabalho' => TelaTrabalho(),
+    'financeiro' => TelaFinanceiro(),
+    'gastos' => TelaGastos(),
+    'recorrentes' => TelaRecorrentes(),
+    'assinaturas' => TelaAssinaturas(),
+    'mercado' => TelaMercado(),
+    'desejos' => TelaDesejos(),
+    _ => TelaAgenda(),
   };
 
   void _irParaTipo(String tipo, Map<String, dynamic> c) {
@@ -146,19 +166,27 @@ class _PrincipalState extends State<Principal> {
     nav.irPara(d);
     setState(
       () => _tela = switch (tipo) {
-        Tipo.compromisso => 0,
-        Tipo.tarefa => 1,
-        Tipo.trabalho => 2,
-        Tipo.gastoTrabalho => 3,
-        Tipo.gastoPessoal || Tipo.recebimento => 4,
+        Tipo.compromisso => 'agenda',
+        Tipo.tarefa => 'tarefas',
+        Tipo.trabalho => 'trabalho',
+        Tipo.gastoTrabalho => 'financeiro',
+        Tipo.gastoPessoal || Tipo.recebimento => 'gastos',
         _ => _tela,
       },
     );
   }
 
+  void _mudarOrdem(int de, int para) {
+    final l = _menuNaOrdem().map((e) => e.$1).toList();
+    l.insert(para, l.removeAt(de));
+    Dados.i.salvar(_idOrdemMenu, {'t': 'cfg', 'ordem': l});
+  }
+
   @override
   Widget build(BuildContext context) {
     final largo = MediaQuery.sizeOf(context).width >= 760;
+    final menu = _menuNaOrdem();
+    final sel = menu.indexWhere((m) => m.$1 == _tela);
     final conteudo = Column(
       children: [
         SafeArea(
@@ -170,9 +198,9 @@ class _PrincipalState extends State<Principal> {
                 Expanded(
                   child: BarraComando(
                     aoEntender: _irParaTipo,
-                    naTelaTarefas: () => _tela == 1,
-                    naTelaMercado: () => _tela == 5,
-                    aoMercado: () => setState(() => _tela = 5),
+                    naTelaTarefas: () => _tela == 'tarefas',
+                    naTelaMercado: () => _tela == 'mercado',
+                    aoMercado: () => setState(() => _tela = 'mercado'),
                   ),
                 ),
                 if (!largo) ...[const SizedBox(width: 6), const _Conta(compacto: true)],
@@ -200,15 +228,15 @@ class _PrincipalState extends State<Principal> {
           backgroundColor: janelaTranslucida ? Cores.lateral.withValues(alpha: 0.7) : Cores.lateral,
           indicatorColor: Cores.destaque.withValues(alpha: 0.18),
           height: 68,
-          selectedIndex: _tela,
+          selectedIndex: sel < 0 ? 0 : sel,
           labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
-          onDestinationSelected: (i) => setState(() => _tela = i),
+          onDestinationSelected: (i) => setState(() => _tela = menu[i].$1),
           destinations: [
-            for (final m in _menu)
+            for (final m in menu)
               NavigationDestination(
-                icon: Icon(m.$3, color: Cores.apagado),
-                selectedIcon: Icon(m.$3, color: Cores.destaque),
-                label: m.$2,
+                icon: Icon(m.$4, color: Cores.apagado),
+                selectedIcon: Icon(m.$4, color: Cores.destaque),
+                label: m.$3,
               ),
           ],
         ),
@@ -249,35 +277,57 @@ class _PrincipalState extends State<Principal> {
                       ],
                     ),
                   ),
-                  for (var i = 0; i < _menu.length; i++)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Material(
-                        color: i == _tela ? Cores.destaque.withValues(alpha: 0.14) : Colors.transparent,
-                        borderRadius: BorderRadius.circular(14),
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(14),
-                          onTap: () => setState(() => _tela = i),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                            child: Row(
-                              children: [
-                                Icon(_menu[i].$3, size: 21, color: i == _tela ? Cores.destaque : Cores.apagado),
-                                const SizedBox(width: 12),
-                                Text(
-                                  _menu[i].$1,
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w500,
-                                    color: i == _tela ? Cores.texto : Cores.apagado,
+                  // Segure e arraste um item para mudar a ordem.
+                  Expanded(
+                    child: ReorderableListView(
+                      buildDefaultDragHandles: false,
+                      onReorderItem: _mudarOrdem,
+                      proxyDecorator: (filho, _, _) => Material(color: Colors.transparent, child: filho),
+                      children: [
+                        for (var i = 0; i < menu.length; i++)
+                          ReorderableDelayedDragStartListener(
+                            key: ValueKey(menu[i].$1),
+                            index: i,
+                            child: Padding(
+                              padding: const EdgeInsets.only(bottom: 4),
+                              child: Material(
+                                color: menu[i].$1 == _tela
+                                    ? Cores.destaque.withValues(alpha: 0.14)
+                                    : Colors.transparent,
+                                borderRadius: BorderRadius.circular(14),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(14),
+                                  onTap: () => setState(() => _tela = menu[i].$1),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          menu[i].$4,
+                                          size: 21,
+                                          color: menu[i].$1 == _tela ? Cores.destaque : Cores.apagado,
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Text(
+                                            menu[i].$2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w500,
+                                              color: menu[i].$1 == _tela ? Cores.texto : Cores.apagado,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
-                              ],
+                              ),
                             ),
                           ),
-                        ),
-                      ),
+                      ],
                     ),
-                  const Spacer(),
+                  ),
                   const _StatusSync(),
                   const _Conta(),
                 ],

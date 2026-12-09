@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'comum.dart';
 import 'dados.dart';
 import 'tema.dart';
+import 'telas.dart' show nav;
 
 /// Contas que se repetem todo mês (aluguel, luz, água, internet…).
 /// Cadastra com um valor médio; no "Paguei" coloca o valor exato,
@@ -22,6 +23,29 @@ DateTime vencimentoNoMes(Item c, String mes) {
 Item? pagamentoNoMes(Item c, String mes) =>
     Dados.i.doTipo(Tipo.gastoPessoal).where((g) => g.txt('conta') == c.id && g.data.startsWith(mes)).firstOrNull;
 
+/// Aba "Gastos recorrentes".
+class TelaRecorrentes extends StatelessWidget {
+  const TelaRecorrentes({super.key});
+  @override
+  Widget build(BuildContext context) {
+    final w = MediaQuery.sizeOf(context).width;
+    final h = w < 600 ? 16.0 : 40.0;
+    return ListView(
+      padding: EdgeInsets.fromLTRB(h, 12, h, 100),
+      children: [
+        Cabecalho(
+          'Gastos recorrentes',
+          acoes: [
+            Paginador(nomeMes(nav.mes), () => nav.mudarMes(-1), () => nav.mudarMes(1)),
+            Botao('+ Recorrente', () => editarConta(context)),
+          ],
+        ),
+        SecaoContas(mesDe(nav.mes)),
+      ],
+    );
+  }
+}
+
 class SecaoContas extends StatelessWidget {
   final String mes; // "aaaa-mm"
   const SecaoContas(this.mes, {super.key});
@@ -36,7 +60,6 @@ class SecaoContas extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Subtitulo('Gastos recorrentes', acoes: [Botao('+ Recorrente', () => editarConta(context))]),
         if (contas.isEmpty)
           const Vazio('Cadastre aqui os gastos de todo mês: aluguel, luz, água, internet…')
         else ...[
