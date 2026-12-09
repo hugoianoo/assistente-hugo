@@ -90,8 +90,11 @@ class Atualizador extends ChangeNotifier {
         if (r.type != ResultType.done) throw r.message;
       } else {
         // Windows: roda o instalador em silêncio, fecha o app; o instalador abre a versão nova.
-        await Process.start(arquivo.path, ['/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'],
-            mode: ProcessStartMode.detached);
+        await Process.start(arquivo.path, [
+          '/VERYSILENT',
+          '/SUPPRESSMSGBOXES',
+          '/NORESTART',
+        ], mode: ProcessStartMode.detached);
         exit(0);
       }
     } catch (e) {

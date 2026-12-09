@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'assinaturas.dart';
+import 'cartao.dart';
 import 'comum.dart';
 import 'dados.dart';
 import 'tema.dart';
@@ -317,6 +318,9 @@ Map<String, double> previstoAPagar(String mes) {
       }
     }
   }
+  // Faturas do cartão que vencem no mês e ainda não foram pagas.
+  final fat = faturasAPagar(mes);
+  if (fat > 0) r['Cartão de crédito'] = fat;
   for (final c in Dados.i.doTipo(Tipo.conta)) {
     if (!contaValeNoMes(c, mes) || pagamentoNoMes(c, mes) != null) continue;
     final cat = c.txt('cat').isNotEmpty ? c.txt('cat') : 'Contas da casa';

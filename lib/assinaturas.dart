@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'cartao.dart';
 import 'comum.dart';
 import 'dados.dart';
 import 'tema.dart';
@@ -263,6 +264,7 @@ Future<void> _detalhes(BuildContext context, Item s) async {
             linha('Próxima cobrança', _rotulo(proximaCobranca(s))),
             linha('Tipo', s.txt('cat').isEmpty ? 'Pessoal' : s.txt('cat')),
             linha('Vai para', 'Meus gastos'),
+            if (Dados.i.pegar(s.txt('cartao')) != null) linha('Cartão', Dados.i.pegar(s.txt('cartao'))!.titulo),
             Divider(color: linhaFina, height: 24),
             linha('Total no ano', reais(porAno(s)), cor: Cores.vermelho),
             if (_anual(s)) linha('Equivale por mês', reais(porMes(s))),
@@ -297,6 +299,8 @@ Future<void> editarAssinatura(BuildContext context, [Item? s]) async {
   var anual = s != null && _anual(s);
   var dia = s != null ? _dia(s) : DateTime.now().day;
   var mes = s != null && s.d['mes'] != null ? _mes(s) : DateTime.now().month;
+  String? cartao = s?.txt('cartao').isNotEmpty == true ? s!.txt('cartao') : null;
+  final temCartao = Dados.i.doTipo(Tipo.cartao).isNotEmpty;
   String? erro;
 
   final ok = await showDialog<bool>(
@@ -363,6 +367,12 @@ Future<void> editarAssinatura(BuildContext context, [Item? s]) async {
                   ],
                 ),
                 const SizedBox(height: 16),
+                if (temCartao) ...[
+                  const Text('Cai em qual cartão?', style: TextStyle(color: Cores.apagado, fontSize: 13)),
+                  const SizedBox(height: 6),
+                  EscolhaCartao(cartao, (x) => mudar(() => cartao = x), permiteNenhum: true),
+                  const SizedBox(height: 16),
+                ],
                 const Text('Tipo', style: TextStyle(color: Cores.apagado, fontSize: 13)),
                 const SizedBox(height: 6),
                 Wrap(
@@ -422,5 +432,6 @@ Future<void> editarAssinatura(BuildContext context, [Item? s]) async {
     'mes': mes,
     'cat': cat,
     'desde': s?.txt('desde').isNotEmpty == true ? s!.txt('desde') : hoje(),
+    'cartao': cartao ?? '',
   });
 }

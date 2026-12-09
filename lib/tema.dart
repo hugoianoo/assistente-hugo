@@ -32,14 +32,11 @@ final linhaFina = Cores.linha.withValues(alpha: 0.45);
 
 ThemeData temaEscuro() {
   final base = ThemeData.dark(useMaterial3: true);
-  final texto = GoogleFonts.interTextTheme(base.textTheme).apply(
-    bodyColor: Cores.texto,
-    displayColor: Cores.texto,
-  );
+  final texto = GoogleFonts.interTextTheme(base.textTheme).apply(bodyColor: Cores.texto, displayColor: Cores.texto);
   OutlineInputBorder borda(Color c) => OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: c),
-      );
+    borderRadius: BorderRadius.circular(14),
+    borderSide: BorderSide(color: c),
+  );
   return base.copyWith(
     scaffoldBackgroundColor: janelaTranslucida ? Cores.fundo.withValues(alpha: 0.80) : Cores.fundo,
     textTheme: texto,
@@ -54,7 +51,10 @@ ThemeData temaEscuro() {
     dividerColor: Cores.linha,
     dialogTheme: DialogThemeData(
       backgroundColor: Cores.lateral,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24), side: const BorderSide(color: Cores.linha)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: const BorderSide(color: Cores.linha),
+      ),
     ),
     datePickerTheme: DatePickerThemeData(
       backgroundColor: Cores.lateral,
@@ -64,9 +64,7 @@ ThemeData temaEscuro() {
       backgroundColor: Cores.lateral,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
     ),
-    snackBarTheme: SnackBarThemeData(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-    ),
+    snackBarTheme: SnackBarThemeData(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         minimumSize: const Size(44, 44),
@@ -97,7 +95,8 @@ ThemeData temaEscuro() {
     ),
     checkboxTheme: CheckboxThemeData(
       fillColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? Cores.verde : Colors.transparent),
+        (s) => s.contains(WidgetState.selected) ? Cores.verde : Colors.transparent,
+      ),
       checkColor: WidgetStateProperty.all(Cores.lateral),
       side: const BorderSide(color: Cores.apagado, width: 2),
       shape: const CircleBorder(),
@@ -109,8 +108,7 @@ ThemeData temaEscuro() {
 final _real = NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$');
 String reais(num v) => _real.format(v);
 
-String iso(DateTime d) =>
-    '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+String iso(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
 DateTime dataDe(String? s) {
   final p = (s ?? '').split('-').map(int.tryParse).toList();
@@ -123,14 +121,21 @@ DateTime segunda(DateTime d) => DateTime(d.year, d.month, d.day - (d.weekday - 1
 String mesDe(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}';
 
 const meses = [
-  'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho',
-  'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'
+  'janeiro',
+  'fevereiro',
+  'março',
+  'abril',
+  'maio',
+  'junho',
+  'julho',
+  'agosto',
+  'setembro',
+  'outubro',
+  'novembro',
+  'dezembro',
 ];
 const diasCurtos = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
-const diasLongos = [
-  'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira',
-  'sexta-feira', 'sábado', 'domingo'
-];
+const diasLongos = ['segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado', 'domingo'];
 
 String maiuscula(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 String nomeMes(DateTime d) => '${maiuscula(meses[d.month - 1])} ${d.year}';
@@ -151,6 +156,13 @@ double numero(Object? v) {
 }
 
 const categorias = [
-  'Mercado', 'Contas da casa', 'Roupa', 'Comida',
-  'Diversão e saídas', 'Equipamentos', 'Assinaturas', 'Outros'
+  'Mercado',
+  'Contas da casa',
+  'Roupa',
+  'Comida',
+  'Diversão e saídas',
+  'Equipamentos',
+  'Assinaturas',
+  'Cartão de crédito',
+  'Outros',
 ];

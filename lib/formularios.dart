@@ -112,19 +112,35 @@ Future<void> avisarChoque(BuildContext context, Item item) async {
   await showDialog(
     context: context,
     builder: (c) => AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24), side: BorderSide(color: cor, width: 1.5)),
-      title: Row(children: [
-        AlertaChoque(nivel, tamanho: 30),
-        const SizedBox(width: 10),
-        Expanded(child: Text(nivel >= 2 ? 'Choque de trabalhos!' : 'Choque com a agenda pessoal', style: TextStyle(color: cor))),
-      ]),
-      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(nivel >= 2
-            ? 'Este trabalho bate com outro trabalho, ou tem menos de 1 hora entre eles. Veja com os clientes como resolver.'
-            : 'Um compromisso pessoal bate com um trabalho, ou tem menos de 1 hora entre eles. Talvez dê para mudar o compromisso.'),
-        const SizedBox(height: 12),
-        Text(textoChoque(com), style: const TextStyle(fontWeight: FontWeight.w600)),
-      ]),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: BorderSide(color: cor, width: 1.5),
+      ),
+      title: Row(
+        children: [
+          AlertaChoque(nivel, tamanho: 30),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              nivel >= 2 ? 'Choque de trabalhos!' : 'Choque com a agenda pessoal',
+              style: TextStyle(color: cor),
+            ),
+          ),
+        ],
+      ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            nivel >= 2
+                ? 'Este trabalho bate com outro trabalho, ou tem menos de 1 hora entre eles. Veja com os clientes como resolver.'
+                : 'Um compromisso pessoal bate com um trabalho, ou tem menos de 1 hora entre eles. Talvez dê para mudar o compromisso.',
+          ),
+          const SizedBox(height: 12),
+          Text(textoChoque(com), style: const TextStyle(fontWeight: FontWeight.w600)),
+        ],
+      ),
       actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Entendi'))],
     ),
   );
@@ -149,10 +165,7 @@ class _FormularioState extends State<_Formulario> {
   @override
   void initState() {
     super.initState();
-    _c = {
-      for (final f in _campos)
-        f.chave: TextEditingController(text: _textoInicial(f)),
-    };
+    _c = {for (final f in _campos) f.chave: TextEditingController(text: _textoInicial(f))};
     final cat = widget.valores['cat']?.toString();
     _categoria = categorias.contains(cat) ? cat! : 'Outros';
   }
@@ -230,7 +243,9 @@ class _FormularioState extends State<_Formulario> {
           onTap: () => _escolherData(c),
           child: InputDecorator(
             decoration: InputDecoration(labelText: f.rotulo, suffixIcon: const Icon(Icons.calendar_today, size: 18)),
-            child: Text('${diasLongos[d.weekday - 1]}, ${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}'),
+            child: Text(
+              '${diasLongos[d.weekday - 1]}, ${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}',
+            ),
           ),
         );
       case TipoCampo.hora:
@@ -252,7 +267,12 @@ class _FormularioState extends State<_Formulario> {
           decoration: InputDecoration(labelText: f.rotulo, prefixText: 'R\$ '),
         );
       case TipoCampo.longo:
-        w = TextFormField(controller: c, minLines: 3, maxLines: 6, decoration: InputDecoration(labelText: f.rotulo));
+        w = TextFormField(
+          controller: c,
+          minLines: 3,
+          maxLines: 6,
+          decoration: InputDecoration(labelText: f.rotulo),
+        );
       case TipoCampo.texto:
         w = TextFormField(
           controller: c,
@@ -283,13 +303,18 @@ class _FormularioState extends State<_Formulario> {
   Widget build(BuildContext context) {
     final novo = !widget.podeApagar;
     return AlertDialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24), side: const BorderSide(color: Cores.linha)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: const BorderSide(color: Cores.linha),
+      ),
       title: Text('${novo ? 'Novo' : 'Editar'} ${nomeDoTipo[widget.tipo]}'),
       content: SizedBox(
         width: 460,
         child: Form(
           key: _form,
-          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [for (final f in _campos) _campo(f)])),
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [for (final f in _campos) _campo(f)]),
+          ),
         ),
       ),
       actions: [
@@ -298,7 +323,10 @@ class _FormularioState extends State<_Formulario> {
             onPressed: () => Navigator.pop(context, {'_apagar': true}),
             child: const Text('Apagar', style: TextStyle(color: Cores.vermelho)),
           ),
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar', style: TextStyle(color: Cores.texto))),
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar', style: TextStyle(color: Cores.texto)),
+        ),
         FilledButton(onPressed: _salvar, child: const Text('Salvar')),
       ],
     );

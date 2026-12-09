@@ -50,8 +50,12 @@ Future<File> _arquivoTamanho() async => File('${(await getApplicationSupportDire
 Future<Rect?> _tamanhoSalvo() async {
   try {
     final j = jsonDecode(await (await _arquivoTamanho()).readAsString()) as Map<String, dynamic>;
-    final r = Rect.fromLTWH((j['x'] as num).toDouble(), (j['y'] as num).toDouble(), (j['w'] as num).toDouble(),
-        (j['h'] as num).toDouble());
+    final r = Rect.fromLTWH(
+      (j['x'] as num).toDouble(),
+      (j['y'] as num).toDouble(),
+      (j['w'] as num).toDouble(),
+      (j['h'] as num).toDouble(),
+    );
     return r.width >= 150 && r.height >= 150 ? r : null;
   } catch (_) {
     return null;
@@ -78,7 +82,8 @@ Future<void> iniciarAoLigar() async {
       final casa = Platform.environment['HOME'];
       if (casa == null) return;
       final f = File('$casa/Library/LaunchAgents/com.hugo.assistente.widget.plist');
-      final conteudo = '''<?xml version="1.0" encoding="UTF-8"?>
+      final conteudo =
+          '''<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
@@ -121,19 +126,22 @@ class WidgetSemConta extends StatelessWidget {
   const WidgetSemConta({super.key});
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: DragToMoveArea(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const Text('Entre na sua conta pelo app.', textAlign: TextAlign.center),
-                const SizedBox(height: 12),
-                FilledButton(onPressed: abrirAppCompleto, child: const Text('Abrir o Assistente')),
-              ]),
-            ),
+    body: DragToMoveArea(
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text('Entre na sua conta pelo app.', textAlign: TextAlign.center),
+              const SizedBox(height: 12),
+              FilledButton(onPressed: abrirAppCompleto, child: const Text('Abrir o Assistente')),
+            ],
           ),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 /// Abre o app completo (outra janela).
@@ -189,35 +197,43 @@ class _TelaWidgetState extends State<TelaWidget> with WindowListener {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        body: LayoutBuilder(builder: (c, k) {
-          final pequeno = k.maxWidth < 260 || k.maxHeight < 320;
-          return Padding(
-            padding: EdgeInsets.all(pequeno ? 8 : 12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    body: LayoutBuilder(
+      builder: (c, k) {
+        final pequeno = k.maxWidth < 260 || k.maxHeight < 320;
+        return Padding(
+          padding: EdgeInsets.all(pequeno ? 8 : 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
               // topo: arrastar para mover, abas e botão de abrir o app
               DragToMoveArea(
-                child: Row(children: [
-                  if (!pequeno) ...[
-                    Container(
-                      width: 22,
-                      height: 22,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(color: Cores.destaque, borderRadius: BorderRadius.circular(7)),
-                      child: const Text('H', style: TextStyle(color: Cores.lateral, fontWeight: FontWeight.w700, fontSize: 13)),
+                child: Row(
+                  children: [
+                    if (!pequeno) ...[
+                      Container(
+                        width: 22,
+                        height: 22,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(color: Cores.destaque, borderRadius: BorderRadius.circular(7)),
+                        child: const Text(
+                          'H',
+                          style: TextStyle(color: Cores.lateral, fontWeight: FontWeight.w700, fontSize: 13),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    _Aba('Hoje', _aba == 0, () => setState(() => _aba = 0)),
+                    const SizedBox(width: 4),
+                    _Aba('Notas', _aba == 1, () => setState(() => _aba = 1)),
+                    const Spacer(),
+                    IconButton(
+                      tooltip: 'Abrir o Assistente',
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.open_in_new_rounded, size: 18, color: Cores.apagado),
+                      onPressed: abrirAppCompleto,
                     ),
-                    const SizedBox(width: 8),
                   ],
-                  _Aba('Hoje', _aba == 0, () => setState(() => _aba = 0)),
-                  const SizedBox(width: 4),
-                  _Aba('Notas', _aba == 1, () => setState(() => _aba = 1)),
-                  const Spacer(),
-                  IconButton(
-                    tooltip: 'Abrir o Assistente',
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.open_in_new_rounded, size: 18, color: Cores.apagado),
-                    onPressed: abrirAppCompleto,
-                  ),
-                ]),
+                ),
               ),
               SizedBox(height: pequeno ? 6 : 10),
               Expanded(
@@ -228,10 +244,12 @@ class _TelaWidgetState extends State<TelaWidget> with WindowListener {
               ),
               SizedBox(height: pequeno ? 6 : 10),
               BarraComando(aoEntender: (_, _) {}, naTelaTarefas: () => _aba == 0, compacta: true),
-            ]),
-          );
-        }),
-      );
+            ],
+          ),
+        );
+      },
+    ),
+  );
 }
 
 class _Aba extends StatelessWidget {
@@ -241,19 +259,20 @@ class _Aba extends StatelessWidget {
   const _Aba(this.t, this.sel, this.onTap);
   @override
   Widget build(BuildContext context) => Material(
-        color: sel ? Cores.destaque.withValues(alpha: 0.18) : Colors.transparent,
-        shape: const StadiumBorder(),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-            child: Text(t,
-                style: TextStyle(
-                    fontSize: 13, fontWeight: FontWeight.w600, color: sel ? Cores.destaque : Cores.apagado)),
-          ),
+    color: sel ? Cores.destaque.withValues(alpha: 0.18) : Colors.transparent,
+    shape: const StadiumBorder(),
+    child: InkWell(
+      customBorder: const StadiumBorder(),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        child: Text(
+          t,
+          style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: sel ? Cores.destaque : Cores.apagado),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 /// Aba "Hoje": primeiro as tarefas do dia, depois a agenda (pessoal e trabalhos).
@@ -265,16 +284,16 @@ class _Hoje extends StatelessWidget {
   Widget build(BuildContext context) {
     final h = hoje();
     final semana = iso(segunda(DateTime.now()));
-    final tarefas = Dados.i.doTipo(Tipo.tarefa).where((t) {
-      if (t.feita && t.data != h) return false;
-      if (t.data.isNotEmpty) return t.data == h;
-      return (t.txt('semana').isEmpty ? semana : t.txt('semana')) == semana;
-    }).toList()
-      ..sort((a, b) {
-        final f = (a.feita ? 1 : 0) - (b.feita ? 1 : 0);
-        if (f != 0) return f;
-        return (a.hora.isEmpty ? '99' : a.hora).compareTo(b.hora.isEmpty ? '99' : b.hora);
-      });
+    final tarefas =
+        Dados.i.doTipo(Tipo.tarefa).where((t) {
+          if (t.feita && t.data != h) return false;
+          if (t.data.isNotEmpty) return t.data == h;
+          return (t.txt('semana').isEmpty ? semana : t.txt('semana')) == semana;
+        }).toList()..sort((a, b) {
+          final f = (a.feita ? 1 : 0) - (b.feita ? 1 : 0);
+          if (f != 0) return f;
+          return (a.hora.isEmpty ? '99' : a.hora).compareTo(b.hora.isEmpty ? '99' : b.hora);
+        });
 
     // agenda dos próximos 7 dias
     final hojeD = DateTime.now();
@@ -286,52 +305,58 @@ class _Hoje extends StatelessWidget {
     }
 
     final fonte = pequeno ? 12.5 : 14.0;
-    return ListView(padding: EdgeInsets.zero, children: [
-      _Titulo('Tarefas de hoje', pequeno),
-      if (tarefas.isEmpty) _Nada('Nenhuma tarefa para hoje.', fonte),
-      for (final t in tarefas)
-        _Linha(
-          esquerda: SizedBox(
-            width: 22,
-            height: 22,
-            child: Checkbox(
-              value: t.feita,
-              visualDensity: VisualDensity.compact,
-              onChanged: (v) => Dados.i.salvar(t.id, {...t.d, 'feita': v ?? false}),
-            ),
-          ),
-          texto: t.titulo,
-          detalhe: t.hora.isNotEmpty ? t.hora : null,
-          riscado: t.feita,
-          fonte: fonte,
-          onTap: () => editar(context, Tipo.tarefa, id: t.id),
-        ),
-      SizedBox(height: pequeno ? 8 : 14),
-      _Titulo('Agenda e trabalhos', pequeno),
-      if (dias.isEmpty) _Nada('Nada marcado nos próximos 7 dias.', fonte),
-      for (final (d, its) in dias) ...[
-        Padding(
-          padding: const EdgeInsets.only(top: 6, bottom: 2),
-          child: Text(_rotuloDia(d), style: TextStyle(fontSize: fonte - 1.5, color: Cores.apagado)),
-        ),
-        for (final e in its)
+    return ListView(
+      padding: EdgeInsets.zero,
+      children: [
+        _Titulo('Tarefas de hoje', pequeno),
+        if (tarefas.isEmpty) _Nada('Nenhuma tarefa para hoje.', fonte),
+        for (final t in tarefas)
           _Linha(
-            esquerda: Container(
-              width: 4,
-              height: 18,
-              decoration: BoxDecoration(
-                color: e.tipo == Tipo.trabalho ? Cores.trabalho : Cores.apagado,
-                borderRadius: BorderRadius.circular(2),
+            esquerda: SizedBox(
+              width: 22,
+              height: 22,
+              child: Checkbox(
+                value: t.feita,
+                visualDensity: VisualDensity.compact,
+                onChanged: (v) => Dados.i.salvar(t.id, {...t.d, 'feita': v ?? false}),
               ),
             ),
-            texto: e.titulo,
-            detalhe: e.data == d ? (e.hora.isNotEmpty ? e.hora : null) : 'todo',
-            alerta: Dados.i.choque(e).$1,
+            texto: t.titulo,
+            detalhe: t.hora.isNotEmpty ? t.hora : null,
+            riscado: t.feita,
             fonte: fonte,
-            onTap: () => abrirItem(context, e),
+            onTap: () => editar(context, Tipo.tarefa, id: t.id),
           ),
+        SizedBox(height: pequeno ? 8 : 14),
+        _Titulo('Agenda e trabalhos', pequeno),
+        if (dias.isEmpty) _Nada('Nada marcado nos próximos 7 dias.', fonte),
+        for (final (d, its) in dias) ...[
+          Padding(
+            padding: const EdgeInsets.only(top: 6, bottom: 2),
+            child: Text(
+              _rotuloDia(d),
+              style: TextStyle(fontSize: fonte - 1.5, color: Cores.apagado),
+            ),
+          ),
+          for (final e in its)
+            _Linha(
+              esquerda: Container(
+                width: 4,
+                height: 18,
+                decoration: BoxDecoration(
+                  color: e.tipo == Tipo.trabalho ? Cores.trabalho : Cores.apagado,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              texto: e.titulo,
+              detalhe: e.data == d ? (e.hora.isNotEmpty ? e.hora : null) : 'todo',
+              alerta: Dados.i.choque(e).$1,
+              fonte: fonte,
+              onTap: () => abrirItem(context, e),
+            ),
+        ],
       ],
-    ]);
+    );
   }
 
   static String _rotuloDia(String d) {
@@ -349,9 +374,9 @@ class _Titulo extends StatelessWidget {
   const _Titulo(this.t, this.pequeno);
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 4),
-        child: Text(t, style: estiloTitulo(pequeno ? 15 : 18)),
-      );
+    padding: const EdgeInsets.only(bottom: 4),
+    child: Text(t, style: estiloTitulo(pequeno ? 15 : 18)),
+  );
 }
 
 class _Nada extends StatelessWidget {
@@ -360,9 +385,12 @@ class _Nada extends StatelessWidget {
   const _Nada(this.t, this.fonte);
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Text(t, style: TextStyle(fontSize: fonte - 1, color: Cores.apagado)),
-      );
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Text(
+      t,
+      style: TextStyle(fontSize: fonte - 1, color: Cores.apagado),
+    ),
+  );
 }
 
 class _Linha extends StatelessWidget {
@@ -384,41 +412,48 @@ class _Linha extends StatelessWidget {
   });
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 4),
-        child: Material(
-          color: Cores.cartao.withValues(alpha: 0.7),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: alerta > 0 ? corDoChoque(alerta).withValues(alpha: 0.6) : linhaFina, width: 0.8),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-              child: Row(children: [
-                esquerda,
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(texto,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: fonte,
-                        decoration: riscado ? TextDecoration.lineThrough : null,
-                        color: riscado ? Cores.apagado : Cores.texto,
-                      )),
+    padding: const EdgeInsets.only(bottom: 4),
+    child: Material(
+      color: Cores.cartao.withValues(alpha: 0.7),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: alerta > 0 ? corDoChoque(alerta).withValues(alpha: 0.6) : linhaFina, width: 0.8),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          child: Row(
+            children: [
+              esquerda,
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  texto,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: fonte,
+                    decoration: riscado ? TextDecoration.lineThrough : null,
+                    color: riscado ? Cores.apagado : Cores.texto,
+                  ),
                 ),
-                if (detalhe != null) ...[
-                  const SizedBox(width: 6),
-                  Text(detalhe!, style: TextStyle(fontSize: fonte - 1.5, color: Cores.apagado)),
-                ],
-                if (alerta > 0) ...[const SizedBox(width: 6), AlertaChoque(alerta, tamanho: 16)],
-              ]),
-            ),
+              ),
+              if (detalhe != null) ...[
+                const SizedBox(width: 6),
+                Text(
+                  detalhe!,
+                  style: TextStyle(fontSize: fonte - 1.5, color: Cores.apagado),
+                ),
+              ],
+              if (alerta > 0) ...[const SizedBox(width: 6), AlertaChoque(alerta, tamanho: 16)],
+            ],
           ),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 /// Aba "Notas": um bloco de notas simples, salvo na nuvem como o resto.
@@ -466,17 +501,14 @@ class _NotasState extends State<_Notas> {
 
   @override
   Widget build(BuildContext context) => TextField(
-        controller: _c,
-        focusNode: _foco,
-        onChanged: _mudou,
-        maxLines: null,
-        expands: true,
-        textAlignVertical: TextAlignVertical.top,
-        textCapitalization: TextCapitalization.sentences,
-        style: const TextStyle(fontSize: 14, height: 1.4),
-        decoration: InputDecoration(
-          hintText: 'Escreva suas notas aqui…',
-          fillColor: Cores.cartao.withValues(alpha: 0.6),
-        ),
-      );
+    controller: _c,
+    focusNode: _foco,
+    onChanged: _mudou,
+    maxLines: null,
+    expands: true,
+    textAlignVertical: TextAlignVertical.top,
+    textCapitalization: TextCapitalization.sentences,
+    style: const TextStyle(fontSize: 14, height: 1.4),
+    decoration: InputDecoration(hintText: 'Escreva suas notas aqui…', fillColor: Cores.cartao.withValues(alpha: 0.6)),
+  );
 }

@@ -1,0 +1,611 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'assinaturas.dart';
+import 'comum.dart';
+import 'dados.dart';
+import 'tema.dart';
+import 'telas.dart' show nav;
+
+// ======================= Contas da fatura =======================
+//
+// A fatura é identificada pelo mês do vencimento ("aaaa-mm").
+// Compras feitas antes do fechamento entram nessa fatura; no dia do
+// fechamento ou depois, vão para a seguinte. Parcelada: uma parcela por fatura.
+
+int _diaDe(Item c, String k, int padrao) {
+  final v = numero(c.d[k]).toInt();
+  return v < 1 ? padrao : v.clamp(1, 31);
+}
+
+int fechaDia(Item c) => _diaDe(c, 'fecha', 1);
+int venceDia(Item c) => _diaDe(c, 'vence', 10);
+
+DateTime _noMes(int ano, int mes, int dia) {
+  final ultimo = DateTime(ano, mes + 1, 0).day;
+  return DateTime(ano, mes, dia > ultimo ? ultimo : dia);
+}
+
+String _somarMes(String mes, int n) {
+  final d = DateTime(int.parse(mes.substring(0, 4)), int.parse(mes.substring(5, 7)) + n);
+  return mesDe(d);
+}
+
+/// Vencimento da fatura do mês.
+DateTime vencimentoFatura(Item c, String mes) =>
+    _noMes(int.parse(mes.substring(0, 4)), int.parse(mes.substring(5, 7)), venceDia(c));
+
+/// Fechamento da fatura do mês (no mesmo mês se fecha antes do vencimento; senão no mês anterior).
+DateTime fechamentoFatura(Item c, String mes) {
+  final m = fechaDia(c) < venceDia(c) ? mes : _somarMes(mes, -1);
+  return _noMes(int.parse(m.substring(0, 4)), int.parse(m.substring(5, 7)), fechaDia(c));
+}
+
+/// Em qual fatura (mês do vencimento) cai uma compra feita no dia [d].
+String faturaDaData(Item c, DateTime d) {
+  var m = mesDe(d);
+  // anda até achar a fatura cujo fechamento é depois da compra
+  for (var i = 0; i < 3; i++) {
+    if (d.isBefore(fechamentoFatura(c, m))) {
+      if (!d.isBefore(fechamentoFatura(c, _somarMes(m, -1)))) return m;
+      m = _somarMes(m, -1);
+    } else {
+      m = _somarMes(m, 1);
+    }
+  }
+  return m;
+}
+
+int parcelasDe(Item compra) => numero(compra.d['parcelas']).toInt().clamp(1, 48);
+
+/// Um item da fatura: (descrição, valor, detalhe, compra ou assinatura).
+typedef LinhaFatura = (String, double, String, Item);
+
+/// Tudo o que cai na fatura do cartão naquele mês.
+List<LinhaFatura> itensDaFatura(Item cartao, String mes) {
+  final r = <LinhaFatura>[];
+  for (final c in Dados.i.doTipo(Tipo.compraCartao).where((e) => e.txt('cartao') == cartao.id)) {
+    final n = parcelasDe(c);
+    final primeira = faturaDaData(cartao, dataDe(c.data));
+    for (var k = 0; k < n; k++) {
+      if (_somarMes(primeira, k) == mes) {
+        r.add((c.titulo, c.valor('valor') / n, n > 1 ? 'Parcela ${k + 1}/$n · ${diaMes(c.data)}' : diaMes(c.data), c));
+      }
+    }
+  }
+  final de = fechamentoFatura(cartao, _somarMes(mes, -1)), ate = fechamentoFatura(cartao, mes);
+  for (final s in Dados.i.doTipo(Tipo.assinatura).where((e) => e.txt('cartao') == cartao.id)) {
+    final desde = s.txt('desde').isNotEmpty ? dataDe(s.txt('desde')) : dataDe(hoje());
+    final inicio = DateTime(desde.year, desde.month);
+    for (final d in cobrancasEntre(s, de, ate.subtract(const Duration(days: 1)))) {
+      if (d.isBefore(inicio)) continue;
+      r.add((s.titulo, s.valor('valor'), 'Assinatura · ${diaMes(iso(d))}', s));
+    }
+  }
+  return r;
+}
+
+double totalFatura(Item cartao, String mes) => itensDaFatura(cartao, mes).fold(0, (s, e) => s + e.$2);
+
+/// O pagamento da fatura (lançado em Meus gastos), se já pagou.
+Item? pagamentoFatura(Item cartao, String mes) => Dados.i.pegar('fatura_${cartao.id}_$mes');
+
+/// Limite usado: tudo das faturas ainda não pagas (da fatura aberta em diante).
+double limiteUsado(Item cartao) {
+  final atual = faturaDaData(cartao, dataDe(hoje()));
+  var usado = 0.0;
+  for (var k = -2; k <= 48; k++) {
+    final m = _somarMes(atual, k);
+    if (pagamentoFatura(cartao, m) != null) continue;
+    usado += totalFatura(cartao, m);
+  }
+  return usado;
+}
+
+// ======================= Tela =======================
+
+class TelaCartao extends StatelessWidget {
+  const TelaCartao({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final w = MediaQuery.sizeOf(context).width;
+    final h = w < 600 ? 16.0 : 40.0;
+    final mes = mesDe(nav.mes);
+    final cartoes = Dados.i.doTipo(Tipo.cartao)..sort((a, b) => numero(a.d['criado']).compareTo(numero(b.d['criado'])));
+    return ListView(
+      padding: EdgeInsets.fromLTRB(h, 12, h, 100),
+      children: [
+        Cabecalho(
+          'Cartão de crédito',
+          acoes: [Paginador('Fatura de ${nomeMes(nav.mes)}', () => nav.mudarMes(-1), () => nav.mudarMes(1))],
+        ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            if (cartoes.isNotEmpty) Botao('+ Compra', () => editarCompra(context)),
+            Botao('+ Cartão', () => editarCartao(context)),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (cartoes.isEmpty) ...[
+          const SizedBox(height: 8),
+          const Vazio('Cadastre seu cartão: nome, limite, dia de fechamento e de vencimento.'),
+        ],
+        for (final c in cartoes) _Cartao(c, mes),
+      ],
+    );
+  }
+}
+
+class _Cartao extends StatelessWidget {
+  final Item c;
+  final String mes;
+  const _Cartao(this.c, this.mes);
+
+  @override
+  Widget build(BuildContext context) {
+    final itens = itensDaFatura(c, mes)..sort((a, b) => a.$1.compareTo(b.$1));
+    final total = itens.fold<double>(0, (s, e) => s + e.$2);
+    final pago = pagamentoFatura(c, mes);
+    final venc = vencimentoFatura(c, mes);
+    final fech = fechamentoFatura(c, mes);
+    final hojeD = dataDe(hoje());
+    final limite = c.valor('limite');
+    final usado = limiteUsado(c);
+    final dif = venc.difference(hojeD).inDays;
+
+    String situacao;
+    Color corSit;
+    if (pago != null) {
+      situacao = 'Paga em ${diaMes(pago.data)} · ${reais(pago.valor('valor'))}';
+      corSit = Cores.verde;
+    } else if (dif < 0) {
+      situacao = 'Atrasada · venceu dia ${venc.day}';
+      corSit = Cores.vermelho;
+    } else if (hojeD.isBefore(fech)) {
+      situacao = 'Aberta · fecha dia ${fech.day}/${fech.month}';
+      corSit = Cores.apagado;
+    } else {
+      situacao = dif == 0
+          ? 'Fechada · vence hoje'
+          : (dif == 1 ? 'Fechada · vence amanhã' : 'Fechada · vence dia ${venc.day}');
+      corSit = dif <= 1 ? Cores.amarelo : Cores.apagado;
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Cores.cartao2, Cores.cartao],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: linhaFina, width: 0.8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => editarCartao(context, c),
+            child: Row(
+              children: [
+                const Icon(Icons.credit_card_rounded, color: Cores.destaque),
+                const SizedBox(width: 10),
+                Expanded(child: Text(c.titulo, style: estiloTitulo(20))),
+                Text(
+                  'Fecha dia ${fechaDia(c)} · vence dia ${venceDia(c)}',
+                  style: const TextStyle(color: Cores.apagado, fontSize: 13),
+                ),
+                const SizedBox(width: 6),
+                const Icon(Icons.edit_outlined, size: 16, color: Cores.apagado),
+              ],
+            ),
+          ),
+          if (limite > 0) ...[
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                const Expanded(
+                  child: Text('Limite usado', style: TextStyle(color: Cores.apagado, fontSize: 13)),
+                ),
+                Text('${reais(usado)} de ${reais(limite)}', style: const TextStyle(fontSize: 13)),
+              ],
+            ),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: (usado / limite).clamp(0.0, 1.0),
+                minHeight: 8,
+                color: usado / limite > 0.8 ? Cores.vermelho : Cores.destaque,
+                backgroundColor: Cores.lateral,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Disponível ${reais((limite - usado).clamp(0, limite))}',
+              style: const TextStyle(color: Cores.apagado, fontSize: 12.5),
+            ),
+          ],
+          const SizedBox(height: 18),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 8,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Fatura de ${nomeMes(dataDe('$mes-01'))}',
+                    style: const TextStyle(color: Cores.apagado, fontSize: 13),
+                  ),
+                  Valor(total, Cores.texto, tamanho: 30),
+                  Text(
+                    situacao,
+                    style: TextStyle(color: corSit, fontSize: 13, fontWeight: FontWeight.w600),
+                  ),
+                ],
+              ),
+              if (pago == null)
+                FilledButton.icon(
+                  onPressed: () => _pagarFatura(context, c, mes, total),
+                  icon: const Icon(Icons.check_rounded),
+                  label: const Text('Paguei a fatura'),
+                )
+              else
+                TextButton(
+                  onPressed: () => apagarComDesfazer(context, pago.id),
+                  child: const Text('Desfazer pagamento'),
+                ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Divider(color: linhaFina, height: 1),
+          const SizedBox(height: 6),
+          if (itens.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 10),
+              child: Text('Nada nesta fatura.', style: TextStyle(color: Cores.apagado)),
+            ),
+          for (final (titulo, valor, detalhe, item) in itens)
+            InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () =>
+                  item.tipo == Tipo.compraCartao ? editarCompra(context, item) : editarAssinatura(context, item),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
+                child: Row(
+                  children: [
+                    Icon(
+                      item.tipo == Tipo.assinatura ? Icons.autorenew_rounded : Icons.shopping_bag_outlined,
+                      size: 18,
+                      color: Cores.apagado,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(titulo, style: const TextStyle(fontWeight: FontWeight.w500)),
+                          Text(detalhe, style: const TextStyle(fontSize: 12.5, color: Cores.apagado)),
+                        ],
+                      ),
+                    ),
+                    Valor(valor, Cores.texto),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+Future<void> _pagarFatura(BuildContext context, Item c, String mes, double total) async {
+  final valor = TextEditingController(text: total.toStringAsFixed(2).replaceAll('.', ','));
+  final v = await showDialog<double>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text('Fatura ${c.titulo}'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Total da fatura no app: ${reais(total)}', style: const TextStyle(color: Cores.apagado)),
+          const SizedBox(height: 4),
+          const Text('Quanto você pagou de verdade?', style: TextStyle(color: Cores.apagado)),
+          const SizedBox(height: 12),
+          TextField(
+            controller: valor,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: const InputDecoration(prefixText: 'R\$ '),
+            onSubmitted: (_) => Navigator.pop(ctx, numero(valor.text)),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, numero(valor.text)), child: const Text('Paguei')),
+      ],
+    ),
+  );
+  if (v == null || v <= 0) return;
+  final data = hoje().startsWith(mes) ? hoje() : iso(vencimentoFatura(c, mes));
+  await Dados.i.salvar('fatura_${c.id}_$mes', {
+    't': Tipo.gastoPessoal,
+    'desc': 'Fatura ${c.titulo}',
+    'cat': 'Cartão de crédito',
+    'valor': v,
+    'data': data,
+  });
+  if (context.mounted) aviso(context, 'Fatura paga: ${reais(v)} foi para Meus gastos.');
+}
+
+// ======================= Formulários =======================
+
+String _dinheiro(Item? i, String k) =>
+    i != null && i.valor(k) > 0 ? i.valor(k).toStringAsFixed(2).replaceAll('.', ',') : '';
+
+Widget _escolhaDia(String rotulo, int valor, ValueChanged<int> mudar) => DropdownButtonFormField<int>(
+  initialValue: valor,
+  decoration: InputDecoration(labelText: rotulo),
+  items: [for (var d = 1; d <= 31; d++) DropdownMenuItem(value: d, child: Text('$d'))],
+  onChanged: (v) => mudar(v ?? valor),
+);
+
+Future<void> editarCartao(BuildContext context, [Item? c]) async {
+  final nome = TextEditingController(text: c?.titulo ?? '');
+  final limite = TextEditingController(text: _dinheiro(c, 'limite'));
+  var fecha = c != null ? fechaDia(c) : 3, vence = c != null ? venceDia(c) : 10;
+  String? erro;
+  final r = await showDialog<String>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, mudar) => AlertDialog(
+        title: Text(c == null ? 'Novo cartão' : 'Editar cartão'),
+        content: SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: nome,
+                autofocus: c == null,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(labelText: 'Nome (ex.: Nubank)'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: limite,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(labelText: 'Limite', prefixText: 'R\$ '),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(child: _escolhaDia('Dia do fechamento', fecha, (v) => mudar(() => fecha = v))),
+                  const SizedBox(width: 10),
+                  Expanded(child: _escolhaDia('Dia do vencimento', vence, (v) => mudar(() => vence = v))),
+                ],
+              ),
+              const SizedBox(height: 10),
+              const Text(
+                'Um dia antes do vencimento, ao meio-dia, chega um aviso.',
+                style: TextStyle(color: Cores.apagado, fontSize: 12.5),
+              ),
+              if (erro != null) ...[
+                const SizedBox(height: 8),
+                Text(erro!, style: const TextStyle(color: Cores.vermelho)),
+              ],
+            ],
+          ),
+        ),
+        actions: [
+          if (c != null)
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, 'apagar'),
+              child: const Text('Apagar', style: TextStyle(color: Cores.vermelho)),
+            ),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          FilledButton(
+            onPressed: () {
+              if (nome.text.trim().isEmpty) {
+                mudar(() => erro = 'Coloque o nome do cartão.');
+                return;
+              }
+              Navigator.pop(ctx, 'salvar');
+            },
+            child: const Text('Salvar'),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (!context.mounted) return;
+  if (r == 'apagar') {
+    await apagarComDesfazer(context, c!.id);
+  } else if (r == 'salvar') {
+    final n = nome.text.trim();
+    await Dados.i.salvar(c?.id, {
+      ...?c?.d,
+      't': Tipo.cartao,
+      'titulo': n[0].toUpperCase() + n.substring(1),
+      'limite': numero(limite.text),
+      'fecha': fecha,
+      'vence': vence,
+      'criado': c?.d['criado'] ?? DateTime.now().millisecondsSinceEpoch,
+    });
+  }
+}
+
+/// Escolha do cartão em botõezinhos.
+class EscolhaCartao extends StatelessWidget {
+  final String? atual;
+  final ValueChanged<String?> aoEscolher;
+  final bool permiteNenhum;
+  const EscolhaCartao(this.atual, this.aoEscolher, {super.key, this.permiteNenhum = false});
+  @override
+  Widget build(BuildContext context) {
+    final cartoes = Dados.i.doTipo(Tipo.cartao);
+    Widget chip(String? id, String nome) => FilterChip(
+      label: Text(nome, style: const TextStyle(fontSize: 13)),
+      selected: id == atual,
+      checkmarkColor: Cores.destaque,
+      selectedColor: Cores.destaque.withValues(alpha: 0.18),
+      side: BorderSide(color: id == atual ? Cores.destaque : linhaFina, width: 0.8),
+      shape: const StadiumBorder(),
+      onSelected: (_) => aoEscolher(id),
+    );
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [if (permiteNenhum) chip(null, 'Nenhum'), for (final c in cartoes) chip(c.id, c.titulo)],
+    );
+  }
+}
+
+Future<void> editarCompra(BuildContext context, [Item? c]) async {
+  final cartoes = Dados.i.doTipo(Tipo.cartao);
+  if (cartoes.isEmpty) return;
+  final nome = TextEditingController(text: c?.titulo ?? '');
+  final valor = TextEditingController(text: _dinheiro(c, 'valor'));
+  var parcelas = c != null ? parcelasDe(c) : 1;
+  var data = c?.data ?? hoje();
+  String? cartao = c?.txt('cartao') ?? cartoes.first.id;
+  String? erro;
+  final r = await showDialog<String>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, mudar) {
+        final v = numero(valor.text);
+        return AlertDialog(
+          title: Text(c == null ? 'Compra no cartão' : 'Editar compra'),
+          content: SizedBox(
+            width: 440,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: nome,
+                    autofocus: c == null,
+                    textCapitalization: TextCapitalization.sentences,
+                    decoration: const InputDecoration(labelText: 'O que comprou'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: valor,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    decoration: const InputDecoration(labelText: 'Valor total', prefixText: 'R\$ '),
+                    onChanged: (_) => mudar(() {}),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: DropdownButtonFormField<int>(
+                          initialValue: parcelas,
+                          decoration: const InputDecoration(labelText: 'Parcelas'),
+                          items: [
+                            for (var p = 1; p <= 24; p++)
+                              DropdownMenuItem(value: p, child: Text(p == 1 ? 'À vista' : '${p}x')),
+                          ],
+                          onChanged: (x) => mudar(() => parcelas = x ?? 1),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: InkWell(
+                          onTap: () async {
+                            final d = await showDatePicker(
+                              context: ctx,
+                              initialDate: dataDe(data),
+                              firstDate: DateTime(2020),
+                              lastDate: DateTime(2100),
+                            );
+                            if (d != null) mudar(() => data = iso(d));
+                          },
+                          child: InputDecorator(
+                            decoration: const InputDecoration(labelText: 'Data da compra'),
+                            child: Text(diaMes(data)),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (parcelas > 1 && v > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: Text(
+                        '$parcelas parcelas de ${reais(v / parcelas)}',
+                        style: const TextStyle(color: Cores.apagado, fontSize: 12.5),
+                      ),
+                    ),
+                  if (cartoes.length > 1) ...[
+                    const SizedBox(height: 14),
+                    const Text('Cartão', style: TextStyle(color: Cores.apagado, fontSize: 13)),
+                    const SizedBox(height: 6),
+                    EscolhaCartao(cartao, (x) => mudar(() => cartao = x)),
+                  ],
+                  if (erro != null) ...[
+                    const SizedBox(height: 8),
+                    Text(erro!, style: const TextStyle(color: Cores.vermelho)),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            if (c != null)
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, 'apagar'),
+                child: const Text('Apagar', style: TextStyle(color: Cores.vermelho)),
+              ),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+            FilledButton(
+              onPressed: () {
+                if (nome.text.trim().isEmpty || numero(valor.text) <= 0 || cartao == null) {
+                  mudar(() => erro = 'Preencha o que comprou e o valor.');
+                  return;
+                }
+                Navigator.pop(ctx, 'salvar');
+              },
+              child: const Text('Salvar'),
+            ),
+          ],
+        );
+      },
+    ),
+  );
+  if (!context.mounted) return;
+  if (r == 'apagar') {
+    await apagarComDesfazer(context, c!.id);
+  } else if (r == 'salvar') {
+    final n = nome.text.trim();
+    await Dados.i.salvar(c?.id, {
+      ...?c?.d,
+      't': Tipo.compraCartao,
+      'titulo': n[0].toUpperCase() + n.substring(1),
+      'valor': numero(valor.text),
+      'parcelas': parcelas,
+      'data': data,
+      'cartao': cartao,
+    });
+  }
+}
+
+/// Para a previsão de Meus gastos: faturas do mês ainda não pagas.
+double faturasAPagar(String mes) => Dados.i
+    .doTipo(Tipo.cartao)
+    .where((c) => pagamentoFatura(c, mes) == null)
+    .fold(0, (s, c) => s + totalFatura(c, mes));

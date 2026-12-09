@@ -20,6 +20,8 @@ class Tipo {
   static const desejo = 'wish';
   static const assinatura = 'sub';
   static const conta = 'bill';
+  static const cartao = 'card';
+  static const compraCartao = 'ccp';
 }
 
 /// Um registro qualquer: compromisso, tarefa, trabalho, gasto ou recebimento.
@@ -70,18 +72,23 @@ class Dados extends ChangeNotifier {
     carregando = true;
     final c = _col;
     if (c == null) return;
-    _sub = c.snapshots(includeMetadataChanges: true).listen((s) {
-      _itens
-        ..clear()
-        ..addEntries(s.docs.map((e) => MapEntry(e.id, Item(e.id, e.data()))));
-      carregando = false;
-      offline = s.metadata.isFromCache;
-      notifyListeners();
-    }, onError: (_) {
-      carregando = false;
-      offline = true;
-      notifyListeners();
-    });
+    _sub = c
+        .snapshots(includeMetadataChanges: true)
+        .listen(
+          (s) {
+            _itens
+              ..clear()
+              ..addEntries(s.docs.map((e) => MapEntry(e.id, Item(e.id, e.data()))));
+            carregando = false;
+            offline = s.metadata.isFromCache;
+            notifyListeners();
+          },
+          onError: (_) {
+            carregando = false;
+            offline = true;
+            notifyListeners();
+          },
+        );
   }
 
   void parar() {
@@ -94,8 +101,7 @@ class Dados extends ChangeNotifier {
   Item? pegar(String id) => _itens[id];
 
   static String novoId() =>
-      DateTime.now().microsecondsSinceEpoch.toRadixString(36) +
-      Random().nextInt(1 << 30).toRadixString(36);
+      DateTime.now().microsecondsSinceEpoch.toRadixString(36) + Random().nextInt(1 << 30).toRadixString(36);
 
   Future<void> salvar(String? id, Map<String, dynamic> d) async {
     id ??= novoId();
@@ -113,10 +119,8 @@ class Dados extends ChangeNotifier {
 
   // ---------- contas ----------
   ResumoTrabalho trabalhoDoMes(String mes) {
-    final js = doTipo(Tipo.trabalho).where((j) => j.data.startsWith(mes)).toList()
-      ..sort(porData);
-    final gs = doTipo(Tipo.gastoTrabalho).where((g) => g.data.startsWith(mes)).toList()
-      ..sort(porData);
+    final js = doTipo(Tipo.trabalho).where((j) => j.data.startsWith(mes)).toList()..sort(porData);
+    final gs = doTipo(Tipo.gastoTrabalho).where((g) => g.data.startsWith(mes)).toList()..sort(porData);
     final rec = js.fold<double>(0, (s, j) => s + j.valor('cobrado'));
     final fr = js.fold<double>(0, (s, j) => s + j.valor('freela'));
     final ga = gs.fold<double>(0, (s, g) => s + g.valor('valor'));
@@ -138,14 +142,18 @@ class Dados extends ChangeNotifier {
     final fimHora = e.txt('fim');
     var fim = fimHora.isNotEmpty
         ? quando(e.dataFim, fimHora)
-        : (e.hora.isNotEmpty && e.dataFim == e.data ? ini.add(const Duration(hours: 1)) : quando(e.dataFim, '', fimDoDia: true));
+        : (e.hora.isNotEmpty && e.dataFim == e.data
+              ? ini.add(const Duration(hours: 1))
+              : quando(e.dataFim, '', fimDoDia: true));
     if (!fim.isAfter(ini)) fim = ini.add(const Duration(hours: 1));
     return (ini, fim);
   }
 
   /// Nível de choque mais alto entre os itens de um dia.
-  int choqueDoDia(List<Item> doDia) =>
-      doDia.fold(0, (m, e) { final n = choque(e).$1; return n > m ? n : m; });
+  int choqueDoDia(List<Item> doDia) => doDia.fold(0, (m, e) {
+    final n = choque(e).$1;
+    return n > m ? n : m;
+  });
 
   /// Choque de um item: 0 = nenhum, 1 = amarelo (pessoal × trabalho), 2 = vermelho (trabalho × trabalho).
   /// Também devolve com o que ele bate.

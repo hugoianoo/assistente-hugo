@@ -5,6 +5,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import 'cartao.dart';
 import 'contas.dart';
 import 'dados.dart';
 import 'tema.dart';
@@ -12,7 +13,7 @@ import 'tema.dart';
 /// Avisos no celular:
 /// - tarefas e compromissos com horário: 1 hora, 30 e 15 minutos antes;
 /// - trabalhos: às 20h da véspera e ao meio-dia do dia;
-/// - contas do mês: ao meio-dia da véspera do vencimento.
+/// - contas do mês e fatura do cartão: ao meio-dia da véspera do vencimento.
 /// Funciona no celular (Android) e no Mac.
 class Lembretes {
   static final _plugin = FlutterLocalNotificationsPlugin();
@@ -113,6 +114,18 @@ class Lembretes {
         final aviso = DateTime(venc.year, venc.month, venc.day - 1, 12);
         if (!aviso.isAfter(agora) || pagamentoNoMes(c, mes) != null) continue;
         lista.add((id0 + k, 'Vence amanhã: ${c.titulo}', 'Valor médio ${reais(c.valor('valor'))}', aviso));
+      }
+    }
+    // Fatura do cartão: ao meio-dia da véspera do vencimento (se ainda não pagou).
+    for (final c in Dados.i.doTipo(Tipo.cartao)) {
+      final id0 = (c.id.hashCode & 0x0fffffff) * 4 + 2;
+      for (var k = 0; k < 2; k++) {
+        final mes = mesDe(DateTime(agora.year, agora.month + k));
+        final venc = vencimentoFatura(c, mes);
+        final aviso = DateTime(venc.year, venc.month, venc.day - 1, 12);
+        final total = totalFatura(c, mes);
+        if (!aviso.isAfter(agora) || total <= 0 || pagamentoFatura(c, mes) != null) continue;
+        lista.add((id0 + k * 0x10000000, 'Fatura ${c.titulo} vence amanhã', 'Total ${reais(total)}', aviso));
       }
     }
     final chave = lista.map((e) => '${e.$1}|${e.$2}|${e.$4}').join(';');

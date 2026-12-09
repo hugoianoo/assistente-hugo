@@ -20,8 +20,7 @@ class Cabecalho extends StatelessWidget {
         crossAxisAlignment: WrapCrossAlignment.center,
         alignment: WrapAlignment.spaceBetween,
         children: [
-          Text(titulo,
-              style: estiloTitulo(estreito ? 28 : 36)),
+          Text(titulo, style: estiloTitulo(estreito ? 28 : 36)),
           Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: acoes),
         ],
       ),
@@ -34,14 +33,21 @@ class Paginador extends StatelessWidget {
   final VoidCallback antes, depois;
   const Paginador(this.texto, this.antes, this.depois, {super.key});
   @override
-  Widget build(BuildContext context) => Row(mainAxisSize: MainAxisSize.min, children: [
-        BotaoIcone(Icons.chevron_left, antes, 'Anterior'),
-        ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 130),
-          child: Text(texto, textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w500)),
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      BotaoIcone(Icons.chevron_left, antes, 'Anterior'),
+      ConstrainedBox(
+        constraints: const BoxConstraints(minWidth: 130),
+        child: Text(
+          texto,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontWeight: FontWeight.w500),
         ),
-        BotaoIcone(Icons.chevron_right, depois, 'Próximo'),
-      ]);
+      ),
+      BotaoIcone(Icons.chevron_right, depois, 'Próximo'),
+    ],
+  );
 }
 
 class BotaoIcone extends StatelessWidget {
@@ -52,17 +58,17 @@ class BotaoIcone extends StatelessWidget {
   const BotaoIcone(this.icone, this.onTap, this.dica, {super.key, this.cor, this.fundo});
   @override
   Widget build(BuildContext context) => Tooltip(
-        message: dica,
-        child: Material(
-          color: fundo ?? Cores.cartao,
-          shape: CircleBorder(side: BorderSide(color: linhaFina, width: 0.8)),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: onTap,
-            child: SizedBox(width: 40, height: 40, child: Icon(icone, size: 22, color: cor)),
-          ),
-        ),
-      );
+    message: dica,
+    child: Material(
+      color: fundo ?? Cores.cartao,
+      shape: CircleBorder(side: BorderSide(color: linhaFina, width: 0.8)),
+      child: InkWell(
+        customBorder: const CircleBorder(),
+        onTap: onTap,
+        child: SizedBox(width: 40, height: 40, child: Icon(icone, size: 22, color: cor)),
+      ),
+    ),
+  );
 }
 
 class Botao extends StatelessWidget {
@@ -77,7 +83,12 @@ class Botao extends StatelessWidget {
     final rotulo = Text(mais ? texto.substring(2) : texto);
     final estilo = FilledButton.styleFrom(backgroundColor: cor, padding: EdgeInsets.fromLTRB(mais ? 14 : 20, 0, 20, 0));
     return mais
-        ? FilledButton.icon(style: estilo, onPressed: onTap, icon: const Icon(Icons.add_rounded, size: 20), label: rotulo)
+        ? FilledButton.icon(
+            style: estilo,
+            onPressed: onTap,
+            icon: const Icon(Icons.add_rounded, size: 20),
+            label: rotulo,
+          )
         : FilledButton(style: estilo, onPressed: onTap, child: rotulo);
   }
 }
@@ -88,44 +99,60 @@ class Linha extends StatelessWidget {
   final String? sub;
   final VoidCallback? onTap;
   final bool riscado;
-  const Linha({super.key, this.esquerda, this.direita, required this.titulo, this.sub, this.onTap, this.riscado = false});
+  const Linha({
+    super.key,
+    this.esquerda,
+    this.direita,
+    required this.titulo,
+    this.sub,
+    this.onTap,
+    this.riscado = false,
+  });
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Material(
-          color: Cores.cartao,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: linhaFina, width: 0.8),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 60),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                child: Row(children: [
-                  if (esquerda != null) ...[esquerda!, const SizedBox(width: 12)],
-                  Expanded(
-                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                      Text(titulo,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w500,
-                            decoration: riscado ? TextDecoration.lineThrough : null,
-                            color: riscado ? Cores.apagado : Cores.texto,
-                          )),
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Material(
+      color: Cores.cartao,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: linhaFina, width: 0.8),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 60),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
+              children: [
+                if (esquerda != null) ...[esquerda!, const SizedBox(width: 12)],
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        titulo,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w500,
+                          decoration: riscado ? TextDecoration.lineThrough : null,
+                          color: riscado ? Cores.apagado : Cores.texto,
+                        ),
+                      ),
                       if (sub != null && sub!.isNotEmpty)
                         Text(sub!, style: const TextStyle(fontSize: 13, color: Cores.apagado)),
-                    ]),
+                    ],
                   ),
-                  if (direita != null) ...[const SizedBox(width: 12), direita!],
-                ]),
-              ),
+                ),
+                if (direita != null) ...[const SizedBox(width: 12), direita!],
+              ],
             ),
           ),
         ),
-      );
+      ),
+    ),
+  );
 }
 
 class Hora extends StatelessWidget {
@@ -133,9 +160,12 @@ class Hora extends StatelessWidget {
   const Hora(this.t, {super.key});
   @override
   Widget build(BuildContext context) => SizedBox(
-      width: 52,
-      child: Text(t.isEmpty ? '—' : t,
-          style: const TextStyle(fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()])));
+    width: 52,
+    child: Text(
+      t.isEmpty ? '—' : t,
+      style: const TextStyle(fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()]),
+    ),
+  );
 }
 
 class Valor extends StatelessWidget {
@@ -145,10 +175,16 @@ class Valor extends StatelessWidget {
   final double tamanho;
   const Valor(this.v, this.cor, {super.key, this.prefixo = '', this.tamanho = 16});
   @override
-  Widget build(BuildContext context) => Text('$prefixo${reais(v)}',
-      softWrap: false,
-      style: TextStyle(
-          color: cor, fontWeight: FontWeight.w600, fontSize: tamanho, fontFeatures: const [FontFeature.tabularFigures()]));
+  Widget build(BuildContext context) => Text(
+    '$prefixo${reais(v)}',
+    softWrap: false,
+    style: TextStyle(
+      color: cor,
+      fontWeight: FontWeight.w600,
+      fontSize: tamanho,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    ),
+  );
 }
 
 class Vazio extends StatelessWidget {
@@ -156,14 +192,14 @@ class Vazio extends StatelessWidget {
   const Vazio(this.texto, {super.key});
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          border: Border.all(color: Cores.linha),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        alignment: Alignment.center,
-        child: Text(texto, style: const TextStyle(color: Cores.apagado)),
-      );
+    padding: const EdgeInsets.all(18),
+    decoration: BoxDecoration(
+      border: Border.all(color: Cores.linha),
+      borderRadius: BorderRadius.circular(16),
+    ),
+    alignment: Alignment.center,
+    child: Text(texto, style: const TextStyle(color: Cores.apagado)),
+  );
 }
 
 class Numero extends StatelessWidget {
@@ -172,29 +208,38 @@ class Numero extends StatelessWidget {
   const Numero(this.rotulo, this.valor, {super.key});
   @override
   Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-        decoration: BoxDecoration(
-          color: Cores.cartao,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: linhaFina, width: 0.8),
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(rotulo, style: const TextStyle(fontSize: 13, color: Cores.apagado)),
-          const SizedBox(height: 4),
-          FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: valor),
-        ]),
-      );
+    padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+    decoration: BoxDecoration(
+      color: Cores.cartao,
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: linhaFina, width: 0.8),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(rotulo, style: const TextStyle(fontSize: 13, color: Cores.apagado)),
+        const SizedBox(height: 4),
+        FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: valor),
+      ],
+    ),
+  );
 }
 
 class Grade extends StatelessWidget {
   final List<Widget> filhos;
   const Grade(this.filhos, {super.key});
   @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (c, k) {
-        final col = k.maxWidth > 760 ? filhos.length : (k.maxWidth > 420 ? 2 : 1);
-        final w = (k.maxWidth - 10 * (col - 1)) / col;
-        return Wrap(spacing: 10, runSpacing: 10, children: [for (final f in filhos) SizedBox(width: w, child: f)]);
-      });
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (c, k) {
+      final col = k.maxWidth > 760 ? filhos.length : (k.maxWidth > 420 ? 2 : 1);
+      final w = (k.maxWidth - 10 * (col - 1)) / col;
+      return Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: [for (final f in filhos) SizedBox(width: w, child: f)],
+      );
+    },
+  );
 }
 
 class Destaque extends StatelessWidget {
@@ -203,23 +248,27 @@ class Destaque extends StatelessWidget {
   const Destaque(this.rotulo, this.v, {super.key});
   @override
   Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.only(top: 10),
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(colors: [Cores.cartao2, Cores.cartao], begin: Alignment.topLeft, end: Alignment.bottomRight),
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(color: linhaFina, width: 0.8),
-        ),
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          children: [
-            Text(rotulo, style: const TextStyle(fontSize: 17)),
-            Valor(v, Cores.doSaldo(v), tamanho: 36),
-          ],
-        ),
-      );
+    margin: const EdgeInsets.only(top: 10),
+    padding: const EdgeInsets.all(20),
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(
+        colors: [Cores.cartao2, Cores.cartao],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+      borderRadius: BorderRadius.circular(22),
+      border: Border.all(color: linhaFina, width: 0.8),
+    ),
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 12,
+      children: [
+        Text(rotulo, style: const TextStyle(fontSize: 17)),
+        Valor(v, Cores.doSaldo(v), tamanho: 36),
+      ],
+    ),
+  );
 }
 
 class Subtitulo extends StatelessWidget {
@@ -228,29 +277,33 @@ class Subtitulo extends StatelessWidget {
   const Subtitulo(this.t, {super.key, this.acoes = const []});
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 28, bottom: 12),
-        child: Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            Text(t, style: estiloTitulo(20)),
-            Wrap(spacing: 8, runSpacing: 8, children: acoes),
-          ],
-        ),
-      );
+    padding: const EdgeInsets.only(top: 28, bottom: 12),
+    child: Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        Text(t, style: estiloTitulo(20)),
+        Wrap(spacing: 8, runSpacing: 8, children: acoes),
+      ],
+    ),
+  );
 }
 
 void aviso(BuildContext context, String msg, {VoidCallback? desfazer}) {
   final m = ScaffoldMessenger.of(context);
   m.hideCurrentSnackBar();
-  m.showSnackBar(SnackBar(
-    content: Text(msg),
-    backgroundColor: Cores.cartao2,
-    behavior: SnackBarBehavior.floating,
-    action: desfazer != null ? SnackBarAction(label: 'Desfazer', textColor: Cores.destaque, onPressed: desfazer) : null,
-  ));
+  m.showSnackBar(
+    SnackBar(
+      content: Text(msg),
+      backgroundColor: Cores.cartao2,
+      behavior: SnackBarBehavior.floating,
+      action: desfazer != null
+          ? SnackBarAction(label: 'Desfazer', textColor: Cores.destaque, onPressed: desfazer)
+          : null,
+    ),
+  );
 }
 
 Future<void> apagarComDesfazer(BuildContext context, String id) async {
@@ -268,8 +321,8 @@ class Piscar extends StatefulWidget {
 }
 
 class _PiscarState extends State<Piscar> with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 650))..repeat(reverse: true);
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 650))
+    ..repeat(reverse: true);
   @override
   void dispose() {
     _c.dispose();
@@ -292,11 +345,14 @@ class AlertaChoque extends StatelessWidget {
   @override
   Widget build(BuildContext context) => nivel == 0
       ? const SizedBox.shrink()
-      : Piscar(child: Icon(Icons.warning_amber_rounded, size: tamanho, color: corDoChoque(nivel)));
+      : Piscar(
+          child: Icon(Icons.warning_amber_rounded, size: tamanho, color: corDoChoque(nivel)),
+        );
 }
 
 /// Texto curto dizendo com o que o item bate. Ex.: "Bate com: Vintage (21:00)".
-String textoChoque(List<Item> com) => 'Bate com: ${com.map((o) {
+String textoChoque(List<Item> com) =>
+    'Bate com: ${com.map((o) {
       final h = o.hora;
       return h.isNotEmpty ? '${o.titulo} ($h)' : o.titulo;
     }).join(', ')}';

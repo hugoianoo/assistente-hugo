@@ -14,6 +14,7 @@ import 'package:speech_to_text/speech_to_text.dart';
 import 'assinaturas.dart';
 import 'atualizador.dart';
 import 'comum.dart';
+import 'cartao.dart';
 import 'compras.dart';
 import 'contas.dart';
 import 'dados.dart';
@@ -110,6 +111,7 @@ const _menu = [
   ('gastos', 'Meus gastos', 'Gastos', Icons.account_balance_wallet_rounded),
   ('recorrentes', 'Gastos recorrentes', 'Recorrentes', Icons.event_repeat_rounded),
   ('assinaturas', 'Assinaturas', 'Assinaturas', Icons.autorenew_rounded),
+  ('cartao', 'Cartão de crédito', 'Cartão', Icons.credit_card_rounded),
   ('mercado', 'Mercado', 'Mercado', Icons.shopping_cart_rounded),
   ('desejos', 'Lista de desejos', 'Desejos', Icons.favorite_rounded),
 ];
@@ -156,6 +158,7 @@ class _PrincipalState extends State<Principal> {
     'gastos' => TelaGastos(),
     'recorrentes' => TelaRecorrentes(),
     'assinaturas' => TelaAssinaturas(),
+    'cartao' => TelaCartao(),
     'mercado' => TelaMercado(),
     'desejos' => TelaDesejos(),
     _ => TelaAgenda(),
@@ -582,10 +585,7 @@ class _BarraComandoState extends State<BarraComando> {
     decoration: BoxDecoration(
       color: Cores.cartao.withValues(alpha: widget.compacta ? 0.7 : 0.85),
       borderRadius: BorderRadius.circular(30),
-      border: Border.all(
-        color: _ouvindo ? Cores.vermelho : linhaFina,
-        width: 0.8,
-      ),
+      border: Border.all(color: _ouvindo ? Cores.vermelho : linhaFina, width: 0.8),
       boxShadow: widget.compacta
           ? null
           : [BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 10, offset: const Offset(0, 3))],
