@@ -36,9 +36,9 @@ class SecaoContas extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Subtitulo('Contas do mês', acoes: [Botao('+ Conta', () => editarConta(context))]),
+        Subtitulo('Gastos recorrentes', acoes: [Botao('+ Recorrente', () => editarConta(context))]),
         if (contas.isEmpty)
-          const Vazio('Cadastre aqui as contas de todo mês: aluguel, luz, água, internet…')
+          const Vazio('Cadastre aqui os gastos de todo mês: aluguel, luz, água, internet…')
         else ...[
           Padding(
             padding: const EdgeInsets.only(bottom: 10),
@@ -193,7 +193,7 @@ Future<void> editarConta(BuildContext context, [Item? c]) async {
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, mudar) => AlertDialog(
-        title: Text(c == null ? 'Nova conta do mês' : 'Editar conta'),
+        title: Text(c == null ? 'Novo gasto recorrente' : 'Editar gasto recorrente'),
         content: SizedBox(
           width: 420,
           child: Column(
