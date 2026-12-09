@@ -124,6 +124,7 @@ class TelaCartao extends StatelessWidget {
           runSpacing: 8,
           children: [
             if (cartoes.isNotEmpty) Botao('+ Compra', () => editarCompra(context)),
+            if (cartoes.isNotEmpty) Botao('Colar compras', () => colarCompras(context)),
             Botao('+ Cartão', () => editarCartao(context)),
           ],
         ),
@@ -609,3 +610,122 @@ double faturasAPagar(String mes) => Dados.i
     .doTipo(Tipo.cartao)
     .where((c) => pagamentoFatura(c, mes) == null)
     .fold(0, (s, c) => s + totalFatura(c, mes));
+
+// ======================= Colar compras =======================
+//
+// Formato (uma por linha):
+//   Fatura 2026-12
+//   25/10/2026; Mercado Livre; 53,66; 6/9      ← valor da parcela e qual parcela
+//   02/11/2026; Atacadão; 239,75               ← à vista
+//   01/11/2026; Estorno Laroche; -68,26        ← estorno (negativo)
+
+/// Lê o texto colado. Devolve as compras prontas para salvar (id fixo: colar de novo não duplica).
+List<(String, Map<String, dynamic>)> lerCompras(String texto, Item cartao) {
+  final r = <(String, Map<String, dynamic>)>[];
+  String? fatura;
+  for (final bruta in texto.split('\n')) {
+    final l = bruta.trim();
+    if (l.isEmpty) continue;
+    final f = RegExp(r'^fatura\s+(\d{4})-(\d{2})', caseSensitive: false).firstMatch(l);
+    if (f != null) {
+      fatura = '${f.group(1)}-${f.group(2)}';
+      continue;
+    }
+    final p = l.split(';').map((e) => e.trim()).toList();
+    if (p.length < 3) continue;
+    final dm = RegExp(r'^(\d{1,2})/(\d{1,2})/(\d{4})$').firstMatch(p[0]);
+    if (dm == null) continue;
+    var data = DateTime(int.parse(dm.group(3)!), int.parse(dm.group(2)!), int.parse(dm.group(1)!));
+    final valor = numero(p[2]);
+    if (valor == 0) continue;
+    var parcela = 1, total = 1;
+    if (p.length > 3) {
+      final pm = RegExp(r'^(\d+)\s*/\s*(\d+)$').firstMatch(p[3]);
+      if (pm != null) {
+        parcela = int.parse(pm.group(1)!);
+        total = int.parse(pm.group(2)!);
+      }
+    }
+    if (total > 1 && fatura != null) {
+      // Parcela k na fatura F → a 1ª parcela foi na fatura F-(k-1).
+      final primeira = _somarMes(fatura, -(parcela - 1));
+      data = fechamentoFatura(cartao, primeira).subtract(const Duration(days: 1));
+    }
+    final id = 'imp_${cartao.id}_${fatura ?? ''}_${l.hashCode & 0x7fffffff}';
+    r.add((
+      id,
+      {
+        't': Tipo.compraCartao,
+        'titulo': p[1],
+        'valor': double.parse((valor * total).toStringAsFixed(2)),
+        'parcelas': total,
+        'data': iso(data),
+        'cartao': cartao.id,
+      },
+    ));
+  }
+  return r;
+}
+
+Future<void> colarCompras(BuildContext context) async {
+  final cartoes = Dados.i.doTipo(Tipo.cartao);
+  if (cartoes.isEmpty) return;
+  final texto = TextEditingController();
+  String? cartao = cartoes.first.id;
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, mudar) {
+        final c = cartoes.where((e) => e.id == cartao).firstOrNull ?? cartoes.first;
+        final lidas = lerCompras(texto.text, c);
+        final soma = lidas.fold<double>(0, (s, e) {
+          final n = (e.$2['parcelas'] as int);
+          return s + (e.$2['valor'] as double) / n;
+        });
+        return AlertDialog(
+          title: const Text('Colar compras'),
+          content: SizedBox(
+            width: 520,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (cartoes.length > 1) ...[
+                  EscolhaCartao(cartao, (x) => mudar(() => cartao = x)),
+                  const SizedBox(height: 12),
+                ],
+                TextField(
+                  controller: texto,
+                  autofocus: true,
+                  minLines: 8,
+                  maxLines: 14,
+                  style: const TextStyle(fontSize: 13),
+                  decoration: const InputDecoration(hintText: 'Cole aqui a lista de compras'),
+                  onChanged: (_) => mudar(() {}),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  lidas.isEmpty
+                      ? 'Nenhuma compra reconhecida ainda.'
+                      : '${lidas.length} compras · ${reais(soma)} nesta fatura',
+                  style: const TextStyle(color: Cores.apagado),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+            FilledButton(onPressed: lidas.isEmpty ? null : () => Navigator.pop(ctx, true), child: const Text('Salvar')),
+          ],
+        );
+      },
+    ),
+  );
+  if (ok != true) return;
+  final c = cartoes.where((e) => e.id == cartao).firstOrNull ?? cartoes.first;
+  final lidas = lerCompras(texto.text, c);
+  for (final (id, d) in lidas) {
+    await Dados.i.salvar(id, d);
+  }
+  if (context.mounted) aviso(context, '${lidas.length} compras lançadas no ${c.titulo}.');
+}

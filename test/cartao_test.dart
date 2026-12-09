@@ -20,4 +20,20 @@ void main() {
     expect(faturaDaData(c2, DateTime(2026, 12, 20)), '2027-01');
     expect(faturaDaData(c2, DateTime(2026, 12, 29)), '2027-02');
   });
+
+  test('colar compras: parcela vira compra com a 1ª parcela na fatura certa', () {
+    final nu = Item('nu', {'t': Tipo.cartao, 'titulo': 'Nubank', 'fecha': 25, 'vence': 1});
+    final l = lerCompras(
+      'Fatura 2026-12\n25/10/2026; Samsung; 117,22; 10/18\n02/11/2026; Atacadão; 239,75\n01/11/2026; Estorno; -68,26',
+      nu,
+    );
+    expect(l.length, 3);
+    final samsung = l[0].$2;
+    expect(samsung['parcelas'], 18);
+    expect(samsung['valor'], closeTo(117.22 * 18, 0.01));
+    // 1ª parcela na fatura de 2026-03 → parcela 10 em 2026-12
+    expect(faturaDaData(nu, DateTime.parse(samsung['data'])), '2026-03');
+    expect(faturaDaData(nu, DateTime.parse(l[1].$2['data'])), '2026-12');
+    expect(l[2].$2['valor'], -68.26);
+  });
 }
