@@ -308,13 +308,13 @@ Map<String, double> previstoAPagar(String mes) {
   final a = int.parse(mes.substring(0, 4)), m = int.parse(mes.substring(5, 7));
   final inicio = DateTime(a, m), fim = DateTime(a, m + 1, 0);
   final hojeD = dataDe(hoje());
-  for (final s in Dados.i.doTipo(Tipo.assinatura)) {
-    if (s.txt('cat') == 'Trabalho') continue;
-    final desde = s.txt('desde').isNotEmpty ? dataDe(s.txt('desde')) : hojeD;
-    final de = desde.isAfter(inicio) ? desde : inicio;
-    for (final d in cobrancasEntre(s, de, fim)) {
-      if (Dados.i.pegar('assin_${s.id}_${iso(d)}') != null) continue;
-      r['Assinaturas'] = (r['Assinaturas'] ?? 0) + s.valor('valor');
+  // Assinaturas do mês atual já entram em Meus gastos no começo do mês;
+  // aqui só os meses que ainda não começaram.
+  if (inicio.isAfter(hojeD)) {
+    for (final s in Dados.i.doTipo(Tipo.assinatura)) {
+      for (final _ in cobrancasEntre(s, inicio, fim)) {
+        r['Assinaturas'] = (r['Assinaturas'] ?? 0) + s.valor('valor');
+      }
     }
   }
   for (final c in Dados.i.doTipo(Tipo.conta)) {

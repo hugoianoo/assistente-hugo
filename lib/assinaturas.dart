@@ -63,7 +63,7 @@ String _quando(Item s) => _anual(s)
 // ======================= Lançar nos gastos =======================
 
 /// No dia da cobrança, o valor vai sozinho para os gastos:
-/// Trabalho → Financeiro do trabalho; o resto → Meus gastos (categoria Assinaturas).
+/// Todas vão para Meus gastos (categoria Assinaturas).
 class Cobrancas {
   static Timer? _espera;
   static bool _ligado = false;
@@ -88,24 +88,45 @@ class Cobrancas {
     for (final c in Dados.i.doTipo(Tipo.conta).where((c) => c.txt('desde').isEmpty)) {
       await Dados.i.salvar(c.id, {...c.d, 'desde': hoje()});
     }
-    final hojeD = dataDe(hoje());
-    for (final s in Dados.i.doTipo(Tipo.assinatura)) {
-      final ultimo = s.txt('ultimo');
+    // Assinatura é no cartão: entra em Meus gastos (categoria Assinaturas)
+    // logo no começo do mês, com a data de cada cobrança. Nenhuma vai para o
+    // Financeiro do trabalho. Conta desde o dia 1º do mês do cadastro.
+    final h = hoje();
+    final hojeD = dataDe(h);
+    final fimDoMes = DateTime(hojeD.year, hojeD.month + 1, 0);
+    final lancadas = [
+      ...Dados.i.doTipo(Tipo.gastoPessoal),
+      ...Dados.i.doTipo(Tipo.gastoTrabalho),
+    ].where((g) => g.id.startsWith('assin_')).toList();
+    final assinaturas = Dados.i.doTipo(Tipo.assinatura);
+    final certas = <String>{};
+    for (final s in assinaturas) {
       final desde = s.txt('desde').isNotEmpty ? dataDe(s.txt('desde')) : hojeD;
-      final de = ultimo.isNotEmpty ? dataDe(ultimo).add(const Duration(days: 1)) : desde;
-      if (de.isAfter(hojeD)) continue;
-      for (final d in cobrancasEntre(s, de, hojeD)) {
-        final trabalho = s.txt('cat') == 'Trabalho';
+      for (final d in cobrancasEntre(s, DateTime(desde.year, desde.month), fimDoMes)) {
         // id fixo: se dois aparelhos lançarem ao mesmo tempo, fica um só.
-        await Dados.i.salvar('assin_${s.id}_${iso(d)}', {
-          't': trabalho ? Tipo.gastoTrabalho : Tipo.gastoPessoal,
+        final id = 'assin_${s.id}_${iso(d)}';
+        certas.add(id);
+        final novo = {
+          't': Tipo.gastoPessoal,
           'desc': 'Assinatura: ${s.titulo}',
-          if (!trabalho) 'cat': 'Assinaturas',
+          'cat': 'Assinaturas',
           'valor': s.valor('valor'),
           'data': iso(d),
-        });
+        };
+        final atual = Dados.i.pegar(id);
+        // Cobranças passadas ficam como estão (a não ser que estejam no trabalho).
+        final passada = iso(d).compareTo(h) < 0;
+        if (atual == null ||
+            atual.tipo != Tipo.gastoPessoal ||
+            (!passada && (atual.valor('valor') != s.valor('valor') || atual.titulo != novo['desc']))) {
+          await Dados.i.salvar(id, novo);
+        }
       }
-      await Dados.i.salvar(s.id, {...s.d, 'ultimo': hoje()});
+    }
+    // Assinatura apagada ou mudada: tira as cobranças de hoje em diante que não valem mais.
+    for (final g in lancadas) {
+      if (certas.contains(g.id)) continue;
+      if (g.tipo == Tipo.gastoTrabalho || g.data.compareTo(h) >= 0) await Dados.i.apagar(g.id);
     }
   }
 }
@@ -241,7 +262,7 @@ Future<void> _detalhes(BuildContext context, Item s) async {
             linha('Cobrança', _quando(s)),
             linha('Próxima cobrança', _rotulo(proximaCobranca(s))),
             linha('Tipo', s.txt('cat').isEmpty ? 'Pessoal' : s.txt('cat')),
-            linha('Vai para', s.txt('cat') == 'Trabalho' ? 'Financeiro do trabalho' : 'Meus gastos'),
+            linha('Vai para', 'Meus gastos'),
             Divider(color: linhaFina, height: 24),
             linha('Total no ano', reais(porAno(s)), cor: Cores.vermelho),
             if (_anual(s)) linha('Equivale por mês', reais(porMes(s))),
@@ -362,9 +383,7 @@ Future<void> editarAssinatura(BuildContext context, [Item? s]) async {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  cat == 'Trabalho'
-                      ? 'No dia da cobrança, o valor entra sozinho no Financeiro do trabalho.'
-                      : 'No dia da cobrança, o valor entra sozinho em Meus gastos.',
+                  'O valor entra sozinho em Meus gastos, na categoria Assinaturas, todo mês.',
                   style: const TextStyle(color: Cores.apagado, fontSize: 12.5),
                 ),
                 if (erro != null) ...[
