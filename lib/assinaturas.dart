@@ -84,6 +84,10 @@ class Cobrancas {
 
   static Future<void> lancar() async {
     if (Dados.i.carregando) return;
+    // Gastos recorrentes antigos sem data de início: começam neste mês.
+    for (final c in Dados.i.doTipo(Tipo.conta).where((c) => c.txt('desde').isEmpty)) {
+      await Dados.i.salvar(c.id, {...c.d, 'desde': hoje()});
+    }
     final hojeD = dataDe(hoje());
     for (final s in Dados.i.doTipo(Tipo.assinatura)) {
       final ultimo = s.txt('ultimo');

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'assinaturas.dart';
 import 'comum.dart';
 import 'dados.dart';
 import 'tema.dart';
@@ -8,6 +9,12 @@ import 'telas.dart' show nav;
 /// Contas que se repetem todo mês (aluguel, luz, água, internet…).
 /// Cadastra com um valor médio; no "Paguei" coloca o valor exato,
 /// que vai para Meus gastos.
+
+/// A conta só vale a partir do mês em que foi cadastrada.
+bool contaValeNoMes(Item c, String mes) {
+  final desde = c.txt('desde').isNotEmpty ? c.txt('desde').substring(0, 7) : mesDe(DateTime.now());
+  return mes.compareTo(desde) >= 0;
+}
 
 int diaDaConta(Item c) => (numero(c.d['dia']).toInt()).clamp(1, 31);
 
@@ -52,7 +59,8 @@ class SecaoContas extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final contas = Dados.i.doTipo(Tipo.conta)..sort((a, b) => diaDaConta(a).compareTo(diaDaConta(b)));
+    final contas = Dados.i.doTipo(Tipo.conta).where((c) => contaValeNoMes(c, mes)).toList()
+      ..sort((a, b) => diaDaConta(a).compareTo(diaDaConta(b)));
     final media = contas.fold<double>(0, (s, c) => s + c.valor('valor'));
     final falta = contas.where((c) => pagamentoNoMes(c, mes) == null).fold<double>(0, (s, c) => s + c.valor('valor'));
     final hojeD = dataDe(hoje());
@@ -287,6 +295,32 @@ Future<void> editarConta(BuildContext context, [Item? c]) async {
       'valor': numero(valor.text),
       'dia': dia,
       'cat': 'Contas da casa',
+      'desde': c?.txt('desde').isNotEmpty == true ? c!.txt('desde') : hoje(),
     });
   }
+}
+
+/// O que ainda vai sair em Meus gastos no mês "aaaa-mm", por categoria:
+/// assinaturas (menos as de Trabalho) ainda não cobradas e
+/// gastos recorrentes ainda não pagos (pela média).
+Map<String, double> previstoAPagar(String mes) {
+  final r = <String, double>{};
+  final a = int.parse(mes.substring(0, 4)), m = int.parse(mes.substring(5, 7));
+  final inicio = DateTime(a, m), fim = DateTime(a, m + 1, 0);
+  final hojeD = dataDe(hoje());
+  for (final s in Dados.i.doTipo(Tipo.assinatura)) {
+    if (s.txt('cat') == 'Trabalho') continue;
+    final desde = s.txt('desde').isNotEmpty ? dataDe(s.txt('desde')) : hojeD;
+    final de = desde.isAfter(inicio) ? desde : inicio;
+    for (final d in cobrancasEntre(s, de, fim)) {
+      if (Dados.i.pegar('assin_${s.id}_${iso(d)}') != null) continue;
+      r['Assinaturas'] = (r['Assinaturas'] ?? 0) + s.valor('valor');
+    }
+  }
+  for (final c in Dados.i.doTipo(Tipo.conta)) {
+    if (!contaValeNoMes(c, mes) || pagamentoNoMes(c, mes) != null) continue;
+    final cat = c.txt('cat').isNotEmpty ? c.txt('cat') : 'Contas da casa';
+    r[cat] = (r[cat] ?? 0) + c.valor('valor');
+  }
+  return r;
 }

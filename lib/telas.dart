@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'comum.dart';
+import 'contas.dart';
 import 'dados.dart';
 import 'formularios.dart';
 import 'tema.dart';
@@ -641,8 +642,15 @@ class TelaGastos extends StatelessWidget {
       final c = categorias.contains(g.txt('cat')) ? g.txt('cat') : 'Outros';
       porCat[c] = (porCat[c] ?? 0) + g.valor('valor');
     }
-    final cats = porCat.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
-    final maior = cats.isEmpty ? 1.0 : cats.first.value;
+    // Previsão: assinaturas e gastos recorrentes que ainda vão sair neste mês.
+    final aPagar = previstoAPagar(mes);
+    final extra = aPagar.values.fold<double>(0, (s, v) => s + v);
+    final previsto = gastei + extra;
+    final sobraPrevista = trab.lucro + recebi - previsto;
+    final total = <String, double>{...porCat};
+    aPagar.forEach((c, v) => total[c] = (total[c] ?? 0) + v);
+    final cats = total.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+    final maior = cats.isEmpty || cats.first.value <= 0 ? 1.0 : cats.first.value;
     final lanc = [...rs, ...gs]..sort((a, b) => Dados.porData(b, a));
 
     return ListView(
@@ -653,8 +661,31 @@ class TelaGastos extends StatelessWidget {
           Numero('Lucro do trabalho', Valor(trab.lucro, Cores.doSaldo(trab.lucro), tamanho: 22)),
           Numero('Outros recebimentos', Valor(recebi, Cores.verde, tamanho: 22)),
           Numero('Gastei', Valor(gastei, Cores.vermelho, tamanho: 22)),
+          Numero('Previsto no mês', Valor(previsto, Cores.amarelo, tamanho: 22)),
         ]),
         Destaque('Sobrou no mês', sobrou),
+        if (extra > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: 8, left: 4),
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  const TextSpan(
+                    text: 'Sobra prevista no fim do mês  ',
+                    style: TextStyle(color: Cores.apagado),
+                  ),
+                  TextSpan(
+                    text: reais(sobraPrevista),
+                    style: TextStyle(fontWeight: FontWeight.w600, color: Cores.doSaldo(sobraPrevista)),
+                  ),
+                  TextSpan(
+                    text: '   (faltam ${reais(extra)} de assinaturas e recorrentes)',
+                    style: const TextStyle(color: Cores.apagado, fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+          ),
         Padding(
           padding: const EdgeInsets.only(top: 14),
           child: Wrap(
@@ -685,14 +716,39 @@ class TelaGastos extends StatelessWidget {
                     Valor(c.value, Cores.vermelho),
                   ],
                 ),
+                if ((aPagar[c.key] ?? 0) > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Previsto no mês · ${reais(porCat[c.key] ?? 0)} pago · ${reais(aPagar[c.key]!)} a pagar',
+                            style: const TextStyle(fontSize: 12.5, color: Cores.apagado),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 const SizedBox(height: 8),
+                // Barra: parte cheia = já pago; parte clara = ainda vai sair.
                 ClipRRect(
                   borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: c.value / maior,
-                    minHeight: 8,
-                    color: Cores.vermelho,
-                    backgroundColor: Cores.cartao2,
+                  child: SizedBox(
+                    height: 8,
+                    child: Stack(
+                      children: [
+                        Container(color: Cores.cartao2),
+                        FractionallySizedBox(
+                          widthFactor: (c.value / maior).clamp(0.0, 1.0),
+                          child: Container(color: Cores.vermelho.withValues(alpha: 0.35)),
+                        ),
+                        FractionallySizedBox(
+                          widthFactor: ((porCat[c.key] ?? 0) / maior).clamp(0.0, 1.0),
+                          child: Container(color: Cores.vermelho),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
