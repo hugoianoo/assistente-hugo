@@ -5,14 +5,14 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
-import 'assinaturas.dart';
+import 'contas.dart';
 import 'dados.dart';
 import 'tema.dart';
 
 /// Avisos no celular:
 /// - tarefas e compromissos com horário: 1 hora, 30 e 15 minutos antes;
 /// - trabalhos: às 20h da véspera e ao meio-dia do dia;
-/// - assinaturas: às 10h da véspera da cobrança.
+/// - contas do mês: ao meio-dia da véspera do vencimento.
 /// Funciona no celular (Android) e no Mac.
 class Lembretes {
   static final _plugin = FlutterLocalNotificationsPlugin();
@@ -103,13 +103,16 @@ class Lembretes {
         lista.add((id0 + k, t.titulo, '${m == 60 ? 'Daqui a 1 hora' : 'Daqui a $m minutos'} ($hora)', aviso));
       }
     }
-    // Assinaturas: às 10h da véspera da cobrança.
-    for (final s in Dados.i.doTipo(Tipo.assinatura)) {
-      final d = proximaCobranca(s, agora.add(const Duration(days: 1)));
-      final aviso = DateTime(d.year, d.month, d.day - 1, 10);
-      final id = (s.id.hashCode & 0x0fffffff) * 4 + 3;
-      if (aviso.isAfter(agora)) {
-        lista.add((id, 'Assinatura amanhã: ${s.titulo}', 'Cobrança de ${reais(s.valor('valor'))}', aviso));
+    // Contas do mês: ao meio-dia da véspera do vencimento (se ainda não pagou).
+    for (final c in Dados.i.doTipo(Tipo.conta)) {
+      final id0 = (c.id.hashCode & 0x0fffffff) * 4;
+      for (var k = 0; k < 2; k++) {
+        final m = DateTime(agora.year, agora.month + k);
+        final mes = mesDe(m);
+        final venc = vencimentoNoMes(c, mes);
+        final aviso = DateTime(venc.year, venc.month, venc.day - 1, 12);
+        if (!aviso.isAfter(agora) || pagamentoNoMes(c, mes) != null) continue;
+        lista.add((id0 + k, 'Conta vence amanhã: ${c.titulo}', 'Valor médio ${reais(c.valor('valor'))}', aviso));
       }
     }
     final chave = lista.map((e) => '${e.$1}|${e.$2}|${e.$4}').join(';');

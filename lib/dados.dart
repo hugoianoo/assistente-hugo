@@ -19,6 +19,7 @@ class Tipo {
   static const mercado = 'mkt';
   static const desejo = 'wish';
   static const assinatura = 'sub';
+  static const conta = 'bill';
 }
 
 /// Um registro qualquer: compromisso, tarefa, trabalho, gasto ou recebimento.

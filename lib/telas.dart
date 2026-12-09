@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'contas.dart';
 import 'comum.dart';
 import 'dados.dart';
 import 'formularios.dart';
@@ -538,6 +539,7 @@ class TelaGastos extends StatelessWidget {
         Numero('Gastei', Valor(gastei, Cores.vermelho, tamanho: 22)),
       ]),
       Destaque('Sobrou no mês', sobrou),
+      SecaoContas(mes),
       Subtitulo('Por categoria', acoes: [
         Botao('+ Recebi', () => editar(context, Tipo.recebimento, iniciais: {'data': hoje()}), cor: Cores.verde),
         Botao('+ Gastei', () => editar(context, Tipo.gastoPessoal, iniciais: {'data': hoje()}), cor: Cores.vermelho),
