@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'cartao.dart';
 import 'comum.dart';
 import 'dados.dart';
 import 'tema.dart';
@@ -403,22 +404,47 @@ class _TelaMercadoState extends State<TelaMercado> {
       return;
     }
     final v = numero(_valor.text);
+    String? pagamento;
     if (v > 0) {
-      await Dados.i.salvar(null, {
-        't': Tipo.gastoPessoal,
-        'desc': 'Mercado',
-        'cat': 'Mercado',
-        'valor': v,
-        'data': hoje(),
-        'itens': riscados.map((e) => e.titulo).join(', '),
-      });
+      pagamento = await perguntarPagamento(context, 'Como você pagou ${reais(v)}?');
+      if (pagamento == null) return;
+      final itens = riscados.map((e) => e.titulo).join(', ');
+      if (ehCartao(pagamento)) {
+        // No cartão: vira compra na fatura (entra em Meus gastos quando pagar a fatura).
+        await Dados.i.salvar(null, {
+          't': Tipo.compraCartao,
+          'titulo': 'Mercado',
+          'valor': v,
+          'parcelas': 1,
+          'data': hoje(),
+          'cartao': pagamento,
+          'itens': itens,
+        });
+      } else {
+        await Dados.i.salvar(null, {
+          't': Tipo.gastoPessoal,
+          'desc': 'Mercado',
+          'cat': 'Mercado',
+          'valor': v,
+          'data': hoje(),
+          'itens': itens,
+          'pagamento': pagamento,
+        });
+      }
     }
     for (final r in riscados) {
       await Dados.i.apagar(r.id);
     }
     _valor.clear();
     if (!mounted) return;
-    aviso(context, v > 0 ? 'Pronto! ${reais(v)} foi para Meus gastos.' : 'Pronto! Itens comprados saíram da lista.');
+    aviso(
+      context,
+      v <= 0
+          ? 'Pronto! Itens comprados saíram da lista.'
+          : (ehCartao(pagamento!)
+                ? 'Pronto! ${reais(v)} foi para a fatura do ${nomePagamento(pagamento)}.'
+                : 'Pronto! ${reais(v)} foi para Meus gastos.'),
+    );
   }
 
   Future<void> _mudarCategoria(Item it) async {

@@ -634,9 +634,9 @@ class TelaGastos extends StatelessWidget {
     final trab = Dados.i.trabalhoDoMes(mes);
     final gs = Dados.i.doTipo(Tipo.gastoPessoal).where((g) => g.data.startsWith(mes)).toList();
     final rs = Dados.i.doTipo(Tipo.recebimento).where((g) => g.data.startsWith(mes)).toList();
-    // Assinaturas vão no cartão de crédito: aparecem por categoria,
-    // mas não entram no Gastei nem no Sobrou no mês.
-    final gastei = gs.where((g) => g.txt('cat') != 'Assinaturas').fold<double>(0, (s, g) => s + g.valor('valor'));
+    // Assinaturas no cartão não aparecem aqui (só na fatura); as pagas em
+    // dinheiro ou débito entram normalmente.
+    final gastei = gs.fold<double>(0, (s, g) => s + g.valor('valor'));
     final recebi = rs.fold<double>(0, (s, g) => s + g.valor('valor'));
     final sobrou = trab.lucro + recebi - gastei;
     final porCat = <String, double>{};
@@ -646,7 +646,7 @@ class TelaGastos extends StatelessWidget {
     }
     // Previsão: assinaturas e gastos recorrentes que ainda vão sair neste mês.
     final aPagar = previstoAPagar(mes);
-    final extra = aPagar.entries.where((e) => e.key != 'Assinaturas').fold<double>(0, (s, e) => s + e.value);
+    final extra = aPagar.values.fold<double>(0, (s, v) => s + v);
     final previsto = gastei + extra;
     final sobraPrevista = trab.lucro + recebi - previsto;
     final total = <String, double>{...porCat};
@@ -715,18 +715,7 @@ class TelaGastos extends StatelessWidget {
                 Row(
                   children: [
                     Expanded(
-                      child: Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(text: c.key),
-                            if (c.key == 'Assinaturas')
-                              const TextSpan(
-                                text: '   no cartão · fora do Gastei',
-                                style: TextStyle(fontSize: 12.5, color: Cores.apagado),
-                              ),
-                          ],
-                        ),
-                      ),
+                      child: Text.rich(TextSpan(children: [TextSpan(text: c.key)])),
                     ),
                     Valor(c.value, Cores.vermelho),
                   ],

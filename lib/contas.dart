@@ -312,7 +312,7 @@ Map<String, double> previstoAPagar(String mes) {
   // Assinaturas do mês atual já entram em Meus gastos no começo do mês;
   // aqui só os meses que ainda não começaram.
   if (inicio.isAfter(hojeD)) {
-    for (final s in Dados.i.doTipo(Tipo.assinatura)) {
+    for (final s in Dados.i.doTipo(Tipo.assinatura).where((s) => !ehCartao(s.txt('cartao')))) {
       for (final _ in cobrancasEntre(s, inicio, fim)) {
         r['Assinaturas'] = (r['Assinaturas'] ?? 0) + s.valor('valor');
       }

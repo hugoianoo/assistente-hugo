@@ -729,3 +729,80 @@ Future<void> colarCompras(BuildContext context) async {
   }
   if (context.mounted) aviso(context, '${lidas.length} compras lançadas no ${c.titulo}.');
 }
+
+// ======================= Meio de pagamento =======================
+
+/// "dinheiro", "debito" ou o id de um cartão.
+bool ehCartao(String pagamento) => Dados.i.pegar(pagamento)?.tipo == Tipo.cartao;
+
+String nomePagamento(String p) => switch (p) {
+  'dinheiro' => 'Dinheiro',
+  'debito' => 'Débito',
+  _ => Dados.i.pegar(p)?.titulo ?? '—',
+};
+
+/// Botõezinhos: cartões, Dinheiro e Débito.
+class EscolhaPagamento extends StatelessWidget {
+  final String? atual;
+  final ValueChanged<String> aoEscolher;
+  const EscolhaPagamento(this.atual, this.aoEscolher, {super.key});
+  @override
+  Widget build(BuildContext context) {
+    final opcoes = [...Dados.i.doTipo(Tipo.cartao).map((c) => c.id), 'dinheiro', 'debito'];
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (final o in opcoes)
+          FilterChip(
+            avatar: Icon(
+              o == 'dinheiro'
+                  ? Icons.payments_outlined
+                  : (o == 'debito' ? Icons.account_balance_outlined : Icons.credit_card_rounded),
+              size: 16,
+              color: o == atual ? Cores.destaque : Cores.apagado,
+            ),
+            label: Text(nomePagamento(o), style: const TextStyle(fontSize: 13)),
+            selected: o == atual,
+            showCheckmark: false,
+            selectedColor: Cores.destaque.withValues(alpha: 0.18),
+            side: BorderSide(color: o == atual ? Cores.destaque : linhaFina, width: 0.8),
+            shape: const StadiumBorder(),
+            onSelected: (_) => aoEscolher(o),
+          ),
+      ],
+    );
+  }
+}
+
+/// Pergunta como pagou. Devolve "dinheiro", "debito", o id do cartão, ou null se cancelar.
+Future<String?> perguntarPagamento(BuildContext context, String titulo) {
+  final opcoes = [...Dados.i.doTipo(Tipo.cartao).map((c) => c.id), 'dinheiro', 'debito'];
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) => SimpleDialog(
+      title: Text(titulo),
+      children: [
+        for (final o in opcoes)
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(ctx, o),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: Row(
+                children: [
+                  Icon(
+                    o == 'dinheiro'
+                        ? Icons.payments_outlined
+                        : (o == 'debito' ? Icons.account_balance_outlined : Icons.credit_card_rounded),
+                    color: Cores.destaque,
+                  ),
+                  const SizedBox(width: 12),
+                  Text(nomePagamento(o), style: const TextStyle(fontSize: 16)),
+                ],
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+}

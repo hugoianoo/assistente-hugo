@@ -89,7 +89,8 @@ class Cobrancas {
     for (final c in Dados.i.doTipo(Tipo.conta).where((c) => c.txt('desde').isEmpty)) {
       await Dados.i.salvar(c.id, {...c.d, 'desde': hoje()});
     }
-    // Assinatura é no cartão: entra em Meus gastos (categoria Assinaturas)
+    // Assinatura paga no cartão: fica só na fatura, nunca em Meus gastos.
+    // Paga em dinheiro ou débito: entra em Meus gastos (categoria Assinaturas)
     // logo no começo do mês, com a data de cada cobrança. Nenhuma vai para o
     // Financeiro do trabalho. Conta desde o dia 1º do mês do cadastro.
     final h = hoje();
@@ -99,7 +100,8 @@ class Cobrancas {
       ...Dados.i.doTipo(Tipo.gastoPessoal),
       ...Dados.i.doTipo(Tipo.gastoTrabalho),
     ].where((g) => g.id.startsWith('assin_')).toList();
-    final assinaturas = Dados.i.doTipo(Tipo.assinatura);
+    final assinaturas = Dados.i.doTipo(Tipo.assinatura).where((s) => !ehCartao(s.txt('cartao')));
+    final noCartao = Dados.i.doTipo(Tipo.assinatura).where((s) => ehCartao(s.txt('cartao'))).map((s) => s.id).toSet();
     final certas = <String>{};
     for (final s in assinaturas) {
       final desde = s.txt('desde').isNotEmpty ? dataDe(s.txt('desde')) : hojeD;
@@ -127,7 +129,8 @@ class Cobrancas {
     // Assinatura apagada ou mudada: tira as cobranças de hoje em diante que não valem mais.
     for (final g in lancadas) {
       if (certas.contains(g.id)) continue;
-      if (g.tipo == Tipo.gastoTrabalho || g.data.compareTo(h) >= 0) await Dados.i.apagar(g.id);
+      final doCartao = noCartao.any((id) => g.id.startsWith('assin_${id}_'));
+      if (doCartao || g.tipo == Tipo.gastoTrabalho || g.data.compareTo(h) >= 0) await Dados.i.apagar(g.id);
     }
   }
 }
@@ -263,8 +266,8 @@ Future<void> _detalhes(BuildContext context, Item s) async {
             linha('Cobrança', _quando(s)),
             linha('Próxima cobrança', _rotulo(proximaCobranca(s))),
             linha('Tipo', s.txt('cat').isEmpty ? 'Pessoal' : s.txt('cat')),
-            linha('Vai para', 'Meus gastos'),
-            if (Dados.i.pegar(s.txt('cartao')) != null) linha('Cartão', Dados.i.pegar(s.txt('cartao'))!.titulo),
+            linha('Paga com', s.txt('cartao').isEmpty ? 'Dinheiro' : nomePagamento(s.txt('cartao'))),
+            linha('Vai para', ehCartao(s.txt('cartao')) ? 'Fatura do cartão' : 'Meus gastos'),
             Divider(color: linhaFina, height: 24),
             linha('Total no ano', reais(porAno(s)), cor: Cores.vermelho),
             if (_anual(s)) linha('Equivale por mês', reais(porMes(s))),
@@ -299,8 +302,11 @@ Future<void> editarAssinatura(BuildContext context, [Item? s]) async {
   var anual = s != null && _anual(s);
   var dia = s != null ? _dia(s) : DateTime.now().day;
   var mes = s != null && s.d['mes'] != null ? _mes(s) : DateTime.now().month;
-  String? cartao = s?.txt('cartao').isNotEmpty == true ? s!.txt('cartao') : null;
-  final temCartao = Dados.i.doTipo(Tipo.cartao).isNotEmpty;
+  // Meio de pagamento: id do cartão, "dinheiro" ou "debito".
+  final cartoes = Dados.i.doTipo(Tipo.cartao);
+  var pagamento = s?.txt('cartao').isNotEmpty == true
+      ? s!.txt('cartao')
+      : (s == null && cartoes.isNotEmpty ? cartoes.first.id : 'dinheiro');
   String? erro;
 
   final ok = await showDialog<bool>(
@@ -367,12 +373,10 @@ Future<void> editarAssinatura(BuildContext context, [Item? s]) async {
                   ],
                 ),
                 const SizedBox(height: 16),
-                if (temCartao) ...[
-                  const Text('Cai em qual cartão?', style: TextStyle(color: Cores.apagado, fontSize: 13)),
-                  const SizedBox(height: 6),
-                  EscolhaCartao(cartao, (x) => mudar(() => cartao = x), permiteNenhum: true),
-                  const SizedBox(height: 16),
-                ],
+                const Text('Como paga?', style: TextStyle(color: Cores.apagado, fontSize: 13)),
+                const SizedBox(height: 6),
+                EscolhaPagamento(pagamento, (x) => mudar(() => pagamento = x)),
+                const SizedBox(height: 16),
                 const Text('Tipo', style: TextStyle(color: Cores.apagado, fontSize: 13)),
                 const SizedBox(height: 6),
                 Wrap(
@@ -393,7 +397,9 @@ Future<void> editarAssinatura(BuildContext context, [Item? s]) async {
                 ),
                 const SizedBox(height: 10),
                 Text(
-                  'O valor entra sozinho em Meus gastos, na categoria Assinaturas, todo mês.',
+                  ehCartao(pagamento)
+                      ? 'Entra só na fatura do ${nomePagamento(pagamento)}. Não aparece em Meus gastos.'
+                      : 'O valor entra sozinho em Meus gastos, na categoria Assinaturas, todo mês.',
                   style: const TextStyle(color: Cores.apagado, fontSize: 12.5),
                 ),
                 if (erro != null) ...[
@@ -432,6 +438,6 @@ Future<void> editarAssinatura(BuildContext context, [Item? s]) async {
     'mes': mes,
     'cat': cat,
     'desde': s?.txt('desde').isNotEmpty == true ? s!.txt('desde') : hoje(),
-    'cartao': cartao ?? '',
+    'cartao': pagamento,
   });
 }
