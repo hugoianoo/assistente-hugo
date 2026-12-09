@@ -112,7 +112,7 @@ class Lembretes {
         final venc = vencimentoNoMes(c, mes);
         final aviso = DateTime(venc.year, venc.month, venc.day - 1, 12);
         if (!aviso.isAfter(agora) || pagamentoNoMes(c, mes) != null) continue;
-        lista.add((id0 + k, 'Conta vence amanhã: ${c.titulo}', 'Valor médio ${reais(c.valor('valor'))}', aviso));
+        lista.add((id0 + k, 'Vence amanhã: ${c.titulo}', 'Valor médio ${reais(c.valor('valor'))}', aviso));
       }
     }
     final chave = lista.map((e) => '${e.$1}|${e.$2}|${e.$4}').join(';');
