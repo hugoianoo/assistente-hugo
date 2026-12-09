@@ -11,6 +11,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
+import 'assinaturas.dart';
 import 'atualizador.dart';
 import 'comum.dart';
 import 'compras.dart';
@@ -107,6 +108,7 @@ const _menu = [
   ('Meus gastos', 'Gastos', Icons.account_balance_wallet_rounded),
   ('Mercado', 'Mercado', Icons.shopping_cart_rounded),
   ('Lista de desejos', 'Desejos', Icons.favorite_rounded),
+  ('Assinaturas', 'Assinaturas', Icons.autorenew_rounded),
 ];
 
 class Principal extends StatefulWidget {
@@ -123,6 +125,7 @@ class _PrincipalState extends State<Principal> {
     super.initState();
     Dados.i.iniciar();
     Lembretes.iniciar();
+    Cobrancas.iniciar();
     Atualizador.i.verificar();
   }
 
@@ -134,6 +137,7 @@ class _PrincipalState extends State<Principal> {
     3 => TelaFinanceiro(),
     5 => TelaMercado(),
     6 => TelaDesejos(),
+    7 => TelaAssinaturas(),
     _ => TelaGastos(),
   };
 

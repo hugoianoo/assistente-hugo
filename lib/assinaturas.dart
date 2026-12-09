@@ -1,0 +1,403 @@
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+
+import 'comum.dart';
+import 'dados.dart';
+import 'tema.dart';
+
+/// Tipos de assinatura (marcados em botõezinhos).
+const tiposAssinatura = ['Trabalho', 'Filmes e séries', 'Pessoal'];
+
+bool _anual(Item s) => s.txt('periodo') == 'anual';
+int _dia(Item s) => (numero(s.d['dia']).toInt()).clamp(1, 31);
+int _mes(Item s) => (numero(s.d['mes']).toInt()).clamp(1, 12);
+
+/// Quanto a assinatura pesa por mês (anual entra dividida por 12).
+double porMes(Item s) => _anual(s) ? s.valor('valor') / 12 : s.valor('valor');
+
+/// Quanto custa no ano.
+double porAno(Item s) => _anual(s) ? s.valor('valor') : s.valor('valor') * 12;
+
+DateTime _noMes(int ano, int mes, int dia) {
+  final ultimo = DateTime(ano, mes + 1, 0).day; // dia 31 em fevereiro → 28/29
+  return DateTime(ano, mes, dia > ultimo ? ultimo : dia);
+}
+
+/// Datas de cobrança entre [de] e [ate] (os dois dias contam).
+List<DateTime> cobrancasEntre(Item s, DateTime de, DateTime ate) {
+  final r = <DateTime>[];
+  final a = DateTime(de.year, de.month, de.day), b = DateTime(ate.year, ate.month, ate.day);
+  if (b.isBefore(a)) return r;
+  if (_anual(s)) {
+    for (var ano = a.year; ano <= b.year; ano++) {
+      final d = _noMes(ano, _mes(s), _dia(s));
+      if (!d.isBefore(a) && !d.isAfter(b)) r.add(d);
+    }
+  } else {
+    var ano = a.year, mes = a.month;
+    while (DateTime(ano, mes).compareTo(DateTime(b.year, b.month)) <= 0) {
+      final d = _noMes(ano, mes, _dia(s));
+      if (!d.isBefore(a) && !d.isAfter(b)) r.add(d);
+      mes++;
+      if (mes > 12) {
+        mes = 1;
+        ano++;
+      }
+    }
+  }
+  return r;
+}
+
+/// Próxima cobrança a partir de hoje (hoje conta).
+DateTime proximaCobranca(Item s, [DateTime? agora]) {
+  final h = agora ?? DateTime.now();
+  final c = cobrancasEntre(s, h, DateTime(h.year + 1, h.month, h.day));
+  return c.isEmpty ? DateTime(h.year + 1, h.month, h.day) : c.first;
+}
+
+String _quando(Item s) => _anual(s)
+    ? 'Todo ano em ${_dia(s).toString().padLeft(2, '0')}/${_mes(s).toString().padLeft(2, '0')}'
+    : 'Todo dia ${_dia(s)}';
+
+// ======================= Lançar nos gastos =======================
+
+/// No dia da cobrança, o valor vai sozinho para os gastos:
+/// Trabalho → Financeiro do trabalho; o resto → Meus gastos (categoria Assinaturas).
+class Cobrancas {
+  static Timer? _espera;
+  static bool _ligado = false;
+
+  static void iniciar() {
+    if (_ligado) return;
+    _ligado = true;
+    Dados.i.addListener(_mudou);
+    // Confere de hora em hora (para o app aberto passar da meia-noite).
+    Timer.periodic(const Duration(hours: 1), (_) => _mudou());
+    _mudou();
+  }
+
+  static void _mudou() {
+    _espera?.cancel();
+    _espera = Timer(const Duration(seconds: 3), lancar);
+  }
+
+  static Future<void> lancar() async {
+    if (Dados.i.carregando) return;
+    final hojeD = dataDe(hoje());
+    for (final s in Dados.i.doTipo(Tipo.assinatura)) {
+      final ultimo = s.txt('ultimo');
+      final desde = s.txt('desde').isNotEmpty ? dataDe(s.txt('desde')) : hojeD;
+      final de = ultimo.isNotEmpty ? dataDe(ultimo).add(const Duration(days: 1)) : desde;
+      if (de.isAfter(hojeD)) continue;
+      for (final d in cobrancasEntre(s, de, hojeD)) {
+        final trabalho = s.txt('cat') == 'Trabalho';
+        // id fixo: se dois aparelhos lançarem ao mesmo tempo, fica um só.
+        await Dados.i.salvar('assin_${s.id}_${iso(d)}', {
+          't': trabalho ? Tipo.gastoTrabalho : Tipo.gastoPessoal,
+          'desc': 'Assinatura: ${s.titulo}',
+          if (!trabalho) 'cat': 'Assinaturas',
+          'valor': s.valor('valor'),
+          'data': iso(d),
+        });
+      }
+      await Dados.i.salvar(s.id, {...s.d, 'ultimo': hoje()});
+    }
+  }
+}
+
+// ======================= Tela =======================
+
+EdgeInsets _pad(BuildContext context) {
+  final w = MediaQuery.sizeOf(context).width;
+  final h = w < 600 ? 16.0 : 40.0;
+  return EdgeInsets.fromLTRB(h, 12, h, 100);
+}
+
+class TelaAssinaturas extends StatelessWidget {
+  const TelaAssinaturas({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final todas = Dados.i.doTipo(Tipo.assinatura)..sort((a, b) => proximaCobranca(a).compareTo(proximaCobranca(b)));
+    final total = todas.fold<double>(0, (s, e) => s + porMes(e));
+    final proxima = todas.isEmpty ? null : todas.first;
+    final porTipo = <String, List<Item>>{};
+    for (final s in todas) {
+      final c = tiposAssinatura.contains(s.txt('cat')) ? s.txt('cat') : 'Pessoal';
+      porTipo.putIfAbsent(c, () => []).add(s);
+    }
+
+    return ListView(
+      padding: _pad(context),
+      children: [
+        Cabecalho('Assinaturas', acoes: [Botao('+ Assinatura', () => editarAssinatura(context))]),
+        Grade([
+          Numero('Total por mês (todas)', Valor(total, Cores.vermelho, tamanho: 22)),
+          Numero('Total por ano', Valor(total * 12, Cores.vermelho, tamanho: 22)),
+          Numero(
+            'Próxima cobrança',
+            Text(
+              proxima == null ? '—' : '${_rotulo(proximaCobranca(proxima))} · ${proxima.titulo}',
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ]),
+        if (todas.isEmpty) ...[const SizedBox(height: 16), const Vazio('Nenhuma assinatura ainda.')],
+        for (final t in tiposAssinatura)
+          if (porTipo[t] != null) ...[
+            Subtitulo(
+              t,
+              acoes: [
+                Text(
+                  '${reais(porTipo[t]!.fold<double>(0, (s, e) => s + porMes(e)))} /mês',
+                  style: const TextStyle(color: Cores.apagado),
+                ),
+              ],
+            ),
+            for (final s in porTipo[t]!) _LinhaAssinatura(s),
+          ],
+      ],
+    );
+  }
+}
+
+String _rotulo(DateTime d) {
+  final h = dataDe(hoje());
+  final dif = d.difference(h).inDays;
+  if (dif == 0) return 'Hoje';
+  if (dif == 1) return 'Amanhã';
+  return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
+}
+
+class _LinhaAssinatura extends StatelessWidget {
+  final Item s;
+  const _LinhaAssinatura(this.s);
+  @override
+  Widget build(BuildContext context) {
+    final p = proximaCobranca(s);
+    final dif = p.difference(dataDe(hoje())).inDays;
+    final perto = dif <= 1;
+    return Linha(
+      esquerda: Container(
+        width: 38,
+        height: 38,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: Cores.cartao2, borderRadius: BorderRadius.circular(12)),
+        child: Icon(
+          switch (s.txt('cat')) {
+            'Trabalho' => Icons.work_outline_rounded,
+            'Filmes e séries' => Icons.movie_outlined,
+            _ => Icons.person_outline_rounded,
+          },
+          size: 20,
+          color: Cores.apagado,
+        ),
+      ),
+      titulo: s.titulo,
+      sub: '${_quando(s)} · ${perto ? 'cobra ${_rotulo(p).toLowerCase()}' : 'próxima ${_rotulo(p)}'}',
+      direita: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Valor(s.valor('valor'), perto ? Cores.amarelo : Cores.texto),
+          Text(_anual(s) ? 'por ano' : 'por mês', style: const TextStyle(fontSize: 12, color: Cores.apagado)),
+        ],
+      ),
+      onTap: () => _detalhes(context, s),
+    );
+  }
+}
+
+Future<void> _detalhes(BuildContext context, Item s) async {
+  Widget linha(String a, String b, {Color? cor}) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 6),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(a, style: const TextStyle(color: Cores.apagado)),
+        ),
+        Text(
+          b,
+          style: TextStyle(fontWeight: FontWeight.w600, color: cor),
+        ),
+      ],
+    ),
+  );
+  final r = await showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(s.titulo),
+      content: SizedBox(
+        width: 380,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            linha('Valor', '${reais(s.valor('valor'))} ${_anual(s) ? 'por ano' : 'por mês'}'),
+            linha('Cobrança', _quando(s)),
+            linha('Próxima cobrança', _rotulo(proximaCobranca(s))),
+            linha('Tipo', s.txt('cat').isEmpty ? 'Pessoal' : s.txt('cat')),
+            linha('Vai para', s.txt('cat') == 'Trabalho' ? 'Financeiro do trabalho' : 'Meus gastos'),
+            Divider(color: linhaFina, height: 24),
+            linha('Total no ano', reais(porAno(s)), cor: Cores.vermelho),
+            if (_anual(s)) linha('Equivale por mês', reais(porMes(s))),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(ctx, 'apagar'),
+          child: const Text('Apagar', style: TextStyle(color: Cores.vermelho)),
+        ),
+        TextButton(onPressed: () => Navigator.pop(ctx, 'editar'), child: const Text('Editar')),
+        FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Fechar')),
+      ],
+    ),
+  );
+  if (!context.mounted) return;
+  if (r == 'apagar') {
+    await apagarComDesfazer(context, s.id);
+  } else if (r == 'editar') {
+    await editarAssinatura(context, s);
+  }
+}
+
+/// Formulário de assinatura (criar ou editar).
+Future<void> editarAssinatura(BuildContext context, [Item? s]) async {
+  final nome = TextEditingController(text: s?.titulo ?? '');
+  final valor = TextEditingController(
+    text: s != null && s.valor('valor') > 0 ? s.valor('valor').toStringAsFixed(2).replaceAll('.', ',') : '',
+  );
+  var cat = s != null && tiposAssinatura.contains(s.txt('cat')) ? s.txt('cat') : 'Pessoal';
+  var anual = s != null && _anual(s);
+  var dia = s != null ? _dia(s) : DateTime.now().day;
+  var mes = s != null && s.d['mes'] != null ? _mes(s) : DateTime.now().month;
+  String? erro;
+
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, mudar) => AlertDialog(
+        title: Text(s == null ? 'Nova assinatura' : 'Editar assinatura'),
+        content: SizedBox(
+          width: 440,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: nome,
+                  autofocus: s == null,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(labelText: 'Nome (ex.: Netflix, Adobe)'),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: valor,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  decoration: const InputDecoration(labelText: 'Valor', prefixText: 'R\$ '),
+                ),
+                const SizedBox(height: 16),
+                const Text('Cobrança', style: TextStyle(color: Cores.apagado, fontSize: 13)),
+                const SizedBox(height: 6),
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(value: false, label: Text('Mensal')),
+                    ButtonSegment(value: true, label: Text('Anual')),
+                  ],
+                  selected: {anual},
+                  showSelectedIcon: false,
+                  onSelectionChanged: (v) => mudar(() => anual = v.first),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: DropdownButtonFormField<int>(
+                        initialValue: dia,
+                        decoration: const InputDecoration(labelText: 'Dia da cobrança'),
+                        items: [for (var d = 1; d <= 31; d++) DropdownMenuItem(value: d, child: Text('$d'))],
+                        onChanged: (v) => mudar(() => dia = v ?? dia),
+                      ),
+                    ),
+                    if (anual) ...[
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: DropdownButtonFormField<int>(
+                          initialValue: mes,
+                          decoration: const InputDecoration(labelText: 'Mês'),
+                          items: [
+                            for (var m = 1; m <= 12; m++)
+                              DropdownMenuItem(value: m, child: Text(maiuscula(meses[m - 1]))),
+                          ],
+                          onChanged: (v) => mudar(() => mes = v ?? mes),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 16),
+                const Text('Tipo', style: TextStyle(color: Cores.apagado, fontSize: 13)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (final t in tiposAssinatura)
+                      FilterChip(
+                        label: Text(t, style: const TextStyle(fontSize: 13)),
+                        selected: t == cat,
+                        checkmarkColor: Cores.destaque,
+                        selectedColor: Cores.destaque.withValues(alpha: 0.18),
+                        side: BorderSide(color: t == cat ? Cores.destaque : linhaFina, width: 0.8),
+                        shape: const StadiumBorder(),
+                        onSelected: (_) => mudar(() => cat = t),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  cat == 'Trabalho'
+                      ? 'No dia da cobrança, o valor entra sozinho no Financeiro do trabalho.'
+                      : 'No dia da cobrança, o valor entra sozinho em Meus gastos.',
+                  style: const TextStyle(color: Cores.apagado, fontSize: 12.5),
+                ),
+                if (erro != null) ...[
+                  const SizedBox(height: 8),
+                  Text(erro!, style: const TextStyle(color: Cores.vermelho)),
+                ],
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          FilledButton(
+            onPressed: () {
+              if (nome.text.trim().isEmpty || numero(valor.text) <= 0) {
+                mudar(() => erro = 'Preencha o nome e o valor.');
+                return;
+              }
+              Navigator.pop(ctx, true);
+            },
+            child: const Text('Salvar'),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (ok != true) return;
+  final n = nome.text.trim();
+  await Dados.i.salvar(s?.id, {
+    ...?s?.d,
+    't': Tipo.assinatura,
+    'titulo': n[0].toUpperCase() + n.substring(1),
+    'valor': numero(valor.text),
+    'periodo': anual ? 'anual' : 'mensal',
+    'dia': dia,
+    'mes': mes,
+    'cat': cat,
+    'desde': s?.txt('desde').isNotEmpty == true ? s!.txt('desde') : hoje(),
+  });
+}

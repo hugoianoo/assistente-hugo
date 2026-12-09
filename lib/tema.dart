@@ -152,5 +152,5 @@ double numero(Object? v) {
 
 const categorias = [
   'Mercado', 'Contas da casa', 'Roupa', 'Comida',
-  'Diversão e saídas', 'Equipamentos', 'Outros'
+  'Diversão e saídas', 'Equipamentos', 'Assinaturas', 'Outros'
 ];

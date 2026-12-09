@@ -5,12 +5,15 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import 'assinaturas.dart';
 import 'dados.dart';
 import 'tema.dart';
 
 /// Avisos no celular:
 /// - tarefas e compromissos com horário: 1 hora, 30 e 15 minutos antes;
-/// - trabalhos: às 20h da véspera e ao meio-dia do dia.
+/// - trabalhos: às 20h da véspera e ao meio-dia do dia;
+/// - assinaturas: às 10h da véspera da cobrança.
+/// Funciona no celular (Android) e no Mac.
 class Lembretes {
   static final _plugin = FlutterLocalNotificationsPlugin();
   static bool _pronto = false;
@@ -18,18 +21,27 @@ class Lembretes {
   static String _ultimo = '';
   static const _antes = [60, 30, 15];
 
-  static bool get _suportado => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  static bool get _suportado =>
+      !kIsWeb && (defaultTargetPlatform == TargetPlatform.android || defaultTargetPlatform == TargetPlatform.macOS);
 
   static Future<void> iniciar() async {
     if (!_suportado || _pronto) return;
     try {
       tzdata.initializeTimeZones();
       await _plugin.initialize(
-        settings: const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')),
+        settings: const InitializationSettings(
+          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+          macOS: DarwinInitializationSettings(),
+        ),
       );
       await _plugin
           .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
           ?.requestNotificationsPermission();
+      await _plugin.resolvePlatformSpecificImplementation<MacOSFlutterLocalNotificationsPlugin>()?.requestPermissions(
+        alert: true,
+        badge: false,
+        sound: true,
+      );
       _pronto = true;
       Dados.i.addListener(_mudou);
       _mudou();
@@ -63,7 +75,8 @@ class Lembretes {
         final quando = inicio.isEmpty ? '' : ' às $inicio';
         final avisos = <(DateTime, String)>[
           (DateTime(d.year, d.month, d.day - 1, 20), 'Amanhã$quando$local'),
-          if (inicio.isEmpty || inicio.compareTo('12:00') > 0) (DateTime(d.year, d.month, d.day, 12), 'Hoje$quando$local'),
+          if (inicio.isEmpty || inicio.compareTo('12:00') > 0)
+            (DateTime(d.year, d.month, d.day, 12), 'Hoje$quando$local'),
         ];
         for (var k = 0; k < avisos.length; k++) {
           final (aviso, texto) = avisos[k];
@@ -76,12 +89,27 @@ class Lembretes {
       final hora = t.hora;
       if (hora.isEmpty) continue;
       final p = hora.split(':');
-      final quando = DateTime(d.year, d.month, d.day, int.tryParse(p[0]) ?? 0, p.length > 1 ? int.tryParse(p[1]) ?? 0 : 0);
+      final quando = DateTime(
+        d.year,
+        d.month,
+        d.day,
+        int.tryParse(p[0]) ?? 0,
+        p.length > 1 ? int.tryParse(p[1]) ?? 0 : 0,
+      );
       for (var k = 0; k < _antes.length; k++) {
         final m = _antes[k];
         final aviso = quando.subtract(Duration(minutes: m));
         if (aviso.isBefore(agora)) continue;
         lista.add((id0 + k, t.titulo, '${m == 60 ? 'Daqui a 1 hora' : 'Daqui a $m minutos'} ($hora)', aviso));
+      }
+    }
+    // Assinaturas: às 10h da véspera da cobrança.
+    for (final s in Dados.i.doTipo(Tipo.assinatura)) {
+      final d = proximaCobranca(s, agora.add(const Duration(days: 1)));
+      final aviso = DateTime(d.year, d.month, d.day - 1, 10);
+      final id = (s.id.hashCode & 0x0fffffff) * 4 + 3;
+      if (aviso.isAfter(agora)) {
+        lista.add((id, 'Assinatura amanhã: ${s.titulo}', 'Cobrança de ${reais(s.valor('valor'))}', aviso));
       }
     }
     final chave = lista.map((e) => '${e.$1}|${e.$2}|${e.$4}').join(';');
@@ -96,6 +124,7 @@ class Lembretes {
         importance: Importance.max,
         priority: Priority.high,
       ),
+      macOS: DarwinNotificationDetails(presentSound: true),
     );
     for (final (id, titulo, texto, aviso) in lista) {
       try {
