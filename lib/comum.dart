@@ -294,14 +294,28 @@ class Subtitulo extends StatelessWidget {
 void aviso(BuildContext context, String msg, {VoidCallback? desfazer}) {
   final m = ScaffoldMessenger.of(context);
   m.hideCurrentSnackBar();
+  // Some sozinho em 5 segundos (com botão, o Flutter deixaria na tela para sempre).
+  // O Desfazer é um botão comum dentro do aviso: fecha o aviso e desfaz.
   m.showSnackBar(
     SnackBar(
-      content: Text(msg),
+      content: Row(
+        children: [
+          Expanded(child: Text(msg)),
+          if (desfazer != null)
+            TextButton(
+              onPressed: () {
+                m.hideCurrentSnackBar();
+                desfazer();
+              },
+              style: TextButton.styleFrom(foregroundColor: Cores.destaque, visualDensity: VisualDensity.compact),
+              child: const Text('Desfazer'),
+            ),
+        ],
+      ),
       backgroundColor: Cores.cartao2,
       behavior: SnackBarBehavior.floating,
-      action: desfazer != null
-          ? SnackBarAction(label: 'Desfazer', textColor: Cores.destaque, onPressed: desfazer)
-          : null,
+      duration: const Duration(seconds: 5),
+      persist: false,
     ),
   );
 }

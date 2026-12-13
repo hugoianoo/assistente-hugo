@@ -26,6 +26,15 @@ Comando entender(String frase, {DateTime? agora, bool preferirTarefa = false}) {
   var s = ' ${frase.toLowerCase().trim()} ';
   s = s.replaceAll(_r(r'^\s*(ok\s+)?assistente[,!.]?\s*'), ' ');
   s = s.replaceAll(_r(r'\s+'), ' ');
+  // Comandos fixos no começo da frase:
+  //   "anotar em tarefa, lavar roupa" → tarefa "Lavar roupa"
+  //   "agendar trabalho, ..."         → Agenda de trabalho
+  final cmdTarefa = _r(
+    r'^\s*(?:anotar|anota|anote|adicionar|adiciona|adicione|colocar|coloca|coloque|bota|bote|criar|cria|crie)?\s*(?:uma\s+)?(?:em|na|nas|no|nos|como)?\s*(?:minhas\s+)?tarefas?\b[\s,:.;-]*',
+  ).firstMatch(s);
+  final forcarTarefa = cmdTarefa != null && cmdTarefa.end < s.length;
+  if (forcarTarefa) s = ' ${s.substring(cmdTarefa.end)}';
+  final forcarTrabalho = !forcarTarefa && _r(r'^\s*(?:agendar|agenda|agende|marcar|marca|marque)\s+(?:um\s+)?(?:trabalho|job)\b').hasMatch(s);
   // números por extenso simples antes de "horas"/"da manhã"
   _numeros.forEach((k, v) {
     s = s.replaceAll(_r('(?<=\\s)$k(?=\\s+(hora|horas|h\\b|da manhã|da tarde|da noite|e meia))'), '$v');
@@ -36,13 +45,21 @@ Comando entender(String frase, {DateTime? agora, bool preferirTarefa = false}) {
   final data = _data(s, now);
   final horas = _horas(s);
 
-  final ehTrabalho = _r(r'\b(trabalho|job|freela|fotografia|filmagem|vídeo|video|casamento|ensaio fotográfico)\b').hasMatch(s) &&
-      !_r(r'\b(gastei|gasto|paguei)\b').hasMatch(s);
-  final ehGasto = _r(r'\b(gastei|gasto|paguei|comprei)\b').hasMatch(s);
-  final ehRecebi = _r(r'\b(recebi|caiu|entrou|ganhei)\b').hasMatch(s) && !ehTrabalho;
+  // Frase que começa com uma ação ("editar vídeo...") é tarefa, não trabalho novo.
+  final comecaComAcao = _r(
+    r'^\s*(?:(?:eu\s+)?(?:preciso|tenho que|tenho de|vou)\s+)?(?:editar|edita|entregar|entrega|revisar|revisa|mandar|manda|enviar|envia|exportar|exporta|terminar|termina|finalizar|finaliza|fazer|faz|tratar|trata|renderizar|subir|postar|posta|organizar|organiza|baixar|baixa|separar|separa|selecionar|seleciona|cortar|corta|montar|monta|ligar|liga|responder|responde|cobrar|cobra|levar|leva|buscar|busca|lavar|lava|limpar|limpa)\b',
+  ).hasMatch(s);
+  final ehTrabalho = forcarTrabalho ||
+      (!forcarTarefa &&
+          !comecaComAcao &&
+          _r(r'\b(trabalho|job|freela|fotografia|filmagem|vídeo|video|casamento|ensaio fotográfico)\b').hasMatch(s) &&
+          !_r(r'\b(gastei|gasto|paguei)\b').hasMatch(s));
+  final ehGasto = !forcarTarefa && !forcarTrabalho && _r(r'\b(gastei|gasto|paguei|comprei)\b').hasMatch(s);
+  final ehRecebi = !forcarTarefa && _r(r'\b(recebi|caiu|entrou|ganhei)\b').hasMatch(s) && !ehTrabalho;
   // "até às 17" é prazo de tarefa, não horário de compromisso.
   final prazo = _r(r'\baté\s+(?:as|às|a)?\s*\d').hasMatch(s);
-  final ehTarefa = _r(r'\b(tarefa|tarefas)\b').hasMatch(s) ||
+  final ehTarefa = forcarTarefa ||
+      _r(r'\b(tarefa|tarefas)\b').hasMatch(s) ||
       prazo ||
       preferirTarefa ||
       (_r(r'\b(preciso|lembrar de|lista)\b').hasMatch(s) && horas.isEmpty);
