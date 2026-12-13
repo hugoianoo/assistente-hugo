@@ -31,20 +31,20 @@ String resumoParaFreela(Map<String, dynamic> job, double valor) {
   final b = StringBuffer('*${t('titulo').isEmpty ? 'Trabalho' : t('titulo')}*\n');
   if (t('local').isNotEmpty || t('endereco').isNotEmpty) {
     final partes = [t('local'), t('endereco')].where((e) => e.isNotEmpty).join(' — ');
-    b.writeln('📍 Local: $partes');
+    b.writeln('• Local: $partes');
   }
   if (t('data').isNotEmpty) {
     final fim = t('dataFim');
     b.writeln(
       fim.isNotEmpty && fim != t('data')
-          ? '📅 Dia: ${_data(t('data'))} até ${_data(fim)}'
-          : '📅 Dia: ${_data(t('data'))}',
+          ? '• Dia: ${_data(t('data'))} até ${_data(fim)}'
+          : '• Dia: ${_data(t('data'))}',
     );
   }
-  if (t('inicio').isNotEmpty) b.writeln('⏰ Começa: ${t('inicio')}');
-  if (t('fim').isNotEmpty) b.writeln('⏰ Termina: ${t('fim')}');
-  if (valor > 0) b.writeln('💰 Valor: ${reais(valor)}');
-  if (t('obs').isNotEmpty) b.write('\n📝 ${t('obs')}');
+  if (t('inicio').isNotEmpty) b.writeln('• Começa: ${t('inicio')}');
+  if (t('fim').isNotEmpty) b.writeln('• Termina: ${t('fim')}');
+  if (valor > 0) b.writeln('• Valor: ${reais(valor)}');
+  if (t('obs').isNotEmpty) b.write('\nObs.: ${t('obs')}');
   return b.toString().trim();
 }
 
