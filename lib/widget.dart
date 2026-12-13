@@ -39,7 +39,16 @@ Future<void> prepararJanelaWidget() async {
       } else {
         await windowManager.setAlignment(Alignment.topRight);
       }
+      // Sem barra de título: some com os botões fechar/minimizar/maximizar.
+      // (O estilo "hidden" sozinho não tira os botões no Windows.)
+      await windowManager.setAsFrameless();
+      await windowManager.setSkipTaskbar(true);
       await windowManager.show();
+      // Garante de novo depois que a janela já apareceu.
+      Future.delayed(const Duration(milliseconds: 600), () async {
+        await windowManager.setAsFrameless();
+        await windowManager.setSkipTaskbar(true);
+      });
     },
   );
 }
