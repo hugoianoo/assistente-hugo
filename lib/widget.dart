@@ -25,7 +25,7 @@ Future<void> prepararJanelaWidget() async {
   await windowManager.waitUntilReadyToShow(
     const WindowOptions(
       title: 'Assistente — widget',
-      size: Size(330, 560),
+      // Tamanho e lugar: o Windows lembra sozinho (lado nativo).
       minimumSize: Size(190, 170),
       skipTaskbar: true,
       titleBarStyle: TitleBarStyle.hidden,
@@ -33,12 +33,6 @@ Future<void> prepararJanelaWidget() async {
       backgroundColor: Colors.transparent,
     ),
     () async {
-      final r = await _tamanhoSalvo();
-      if (r != null) {
-        await windowManager.setBounds(r);
-      } else {
-        await windowManager.setAlignment(Alignment.topRight);
-      }
       // Sem barra de título: some com os botões fechar/minimizar/maximizar.
       // (O estilo "hidden" sozinho não tira os botões no Windows.)
       await windowManager.setAsFrameless();
@@ -55,21 +49,6 @@ Future<void> prepararJanelaWidget() async {
 
 // Lembra onde o widget ficou e o tamanho dele.
 Future<File> _arquivoTamanho() async => File('${(await getApplicationSupportDirectory()).path}/widget.json');
-
-Future<Rect?> _tamanhoSalvo() async {
-  try {
-    final j = jsonDecode(await (await _arquivoTamanho()).readAsString()) as Map<String, dynamic>;
-    final r = Rect.fromLTWH(
-      (j['x'] as num).toDouble(),
-      (j['y'] as num).toDouble(),
-      (j['w'] as num).toDouble(),
-      (j['h'] as num).toDouble(),
-    );
-    return r.width >= 150 && r.height >= 150 ? r : null;
-  } catch (_) {
-    return null;
-  }
-}
 
 Future<void> _salvarTamanho() async {
   try {

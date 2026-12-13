@@ -5,6 +5,45 @@
 
 #include "resource.h"
 
+// Lembrar tamanho e lugar da janela (app e widget, cada um com o seu nome).
+wchar_t g_chave_janela[32] = L"Janela";
+bool g_abrir_maximizada = false;
+
+namespace {
+constexpr const wchar_t kChaveRegistro[] = L"Software\\Assistente";
+
+void SalvarLugar(HWND hwnd) {
+  WINDOWPLACEMENT wp{};
+  wp.length = sizeof(wp);
+  if (!GetWindowPlacement(hwnd, &wp)) return;
+  if (IsIconic(hwnd)) return;  // minimizada: nao guarda
+  HKEY k;
+  if (RegCreateKeyExW(HKEY_CURRENT_USER, kChaveRegistro, 0, nullptr, 0, KEY_SET_VALUE, nullptr, &k, nullptr) ==
+      ERROR_SUCCESS) {
+    RegSetValueExW(k, g_chave_janela, 0, REG_BINARY, reinterpret_cast<const BYTE*>(&wp), sizeof(wp));
+    RegCloseKey(k);
+  }
+}
+}  // namespace
+
+bool RestaurarLugar(HWND hwnd) {
+  WINDOWPLACEMENT wp{};
+  DWORD tam = sizeof(wp);
+  if (RegGetValueW(HKEY_CURRENT_USER, kChaveRegistro, g_chave_janela, RRF_RT_REG_BINARY, nullptr, &wp, &tam) !=
+          ERROR_SUCCESS ||
+      tam != sizeof(wp)) {
+    return false;
+  }
+  RECT r = wp.rcNormalPosition;
+  if (r.right - r.left < 150 || r.bottom - r.top < 150) return false;
+  // Se o lugar salvo ficou fora das telas (monitor desligado), ignora.
+  if (MonitorFromRect(&r, MONITOR_DEFAULTTONULL) == nullptr) return false;
+  g_abrir_maximizada = wp.showCmd == SW_SHOWMAXIMIZED;
+  wp.length = sizeof(wp);
+  wp.showCmd = SW_HIDE;
+  return SetWindowPlacement(hwnd, &wp) != 0;
+}
+
 namespace {
 
 /// Window attribute that enables dark mode window decorations.
@@ -145,12 +184,13 @@ bool Win32Window::Create(const std::wstring& title,
   }
 
   UpdateTheme(window);
+  RestaurarLugar(window);
 
   return OnCreate();
 }
 
 bool Win32Window::Show() {
-  return ShowWindow(window_handle_, SW_SHOWNORMAL);
+  return ShowWindow(window_handle_, g_abrir_maximizada ? SW_SHOWMAXIMIZED : SW_SHOWNORMAL);
 }
 
 // static
@@ -179,6 +219,19 @@ Win32Window::MessageHandler(HWND hwnd,
                             WPARAM const wparam,
                             LPARAM const lparam) noexcept {
   switch (message) {
+    case WM_EXITSIZEMOVE:
+      SalvarLugar(hwnd);
+      break;
+    case WM_SYSCOMMAND:
+      if ((wparam & 0xFFF0) == SC_MAXIMIZE || (wparam & 0xFFF0) == SC_RESTORE) {
+        LRESULT r = DefWindowProc(hwnd, message, wparam, lparam);
+        SalvarLugar(hwnd);
+        return r;
+      }
+      break;
+    case WM_CLOSE:
+      SalvarLugar(hwnd);
+      break;
     case WM_DESTROY:
       window_handle_ = nullptr;
       Destroy();

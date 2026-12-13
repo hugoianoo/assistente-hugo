@@ -14,11 +14,37 @@ class MainFlutterWindow: NSWindow {
 
     if args.contains("--widget") {
       prepararWidget()
+    } else {
+      lembrarLugar(chave: "AppFrame")
     }
 
     RegisterGeneratedPlugins(registry: flutterViewController)
 
     super.awakeFromNib()
+  }
+
+  /// App completo: volta no mesmo tamanho e lugar em que foi deixado.
+  private func lembrarLugar(chave: String) {
+    if let salvo = UserDefaults.standard.string(forKey: chave) {
+      let r = NSRectFromString(salvo)
+      if r.width >= 400 && r.height >= 300 && NSScreen.screens.contains(where: { $0.visibleFrame.intersects(r) }) {
+        self.setFrame(r, display: true)
+      }
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+      guard let self = self else { return }
+      if let salvo = UserDefaults.standard.string(forKey: chave) {
+        let r = NSRectFromString(salvo)
+        if r.width >= 400 && r.height >= 300 && NSScreen.screens.contains(where: { $0.visibleFrame.intersects(r) }) {
+          self.setFrame(r, display: true)
+        }
+      }
+      for nome in [NSWindow.didResizeNotification, NSWindow.didMoveNotification] {
+        NotificationCenter.default.addObserver(forName: nome, object: self, queue: .main) { _ in
+          UserDefaults.standard.set(NSStringFromRect(self.frame), forKey: chave)
+        }
+      }
+    }
   }
 
   /// Widget: janelinha no canto direito, sem botões, fora do Dock,
