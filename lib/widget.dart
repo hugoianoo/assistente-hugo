@@ -173,6 +173,7 @@ class TelaWidget extends StatefulWidget {
 
 class _TelaWidgetState extends State<TelaWidget> with WindowListener {
   int _aba = 0; // 0 = Hoje, 1 = Notas
+  String? _nota; // aba de nota aberta
   Timer? _salvar;
   Timer? _virarDia;
 
@@ -235,6 +236,25 @@ class _TelaWidgetState extends State<TelaWidget> with WindowListener {
                     const SizedBox(width: 4),
                     _Aba('Notas', _aba == 1, () => setState(() => _aba = 1)),
                     const Spacer(),
+                    if (_aba == 1)
+                      ListenableBuilder(
+                        listenable: Dados.i,
+                        builder: (_, _) {
+                          final n = notasOcultas().length;
+                          return IconButton(
+                            tooltip: 'Notas ocultas',
+                            visualDensity: VisualDensity.compact,
+                            icon: Badge(
+                              isLabelVisible: n > 0,
+                              label: Text('$n'),
+                              backgroundColor: Cores.cartao2,
+                              textColor: Cores.texto,
+                              child: const Icon(Icons.visibility_off_outlined, size: 18, color: Cores.apagado),
+                            ),
+                            onPressed: () => verNotasOcultas(context, (id) => setState(() => _nota = id)),
+                          );
+                        },
+                      ),
                     IconButton(
                       tooltip: 'Abrir o Assistente',
                       visualDensity: VisualDensity.compact,
@@ -248,7 +268,9 @@ class _TelaWidgetState extends State<TelaWidget> with WindowListener {
               Expanded(
                 child: ListenableBuilder(
                   listenable: Dados.i,
-                  builder: (_, _) => _aba == 0 ? _Hoje(pequeno: pequeno) : const _Notas(),
+                  builder: (_, _) => _aba == 0
+                      ? _Hoje(pequeno: pequeno)
+                      : _Notas(atual: _nota, aoEscolher: (id) => setState(() => _nota = id)),
                 ),
               ),
               SizedBox(height: pequeno ? 6 : 10),
@@ -465,59 +487,383 @@ class _Linha extends StatelessWidget {
   );
 }
 
-/// Aba "Notas": um bloco de notas simples, salvo na nuvem como o resto.
+// ======================= Notas em abas =======================
+//
+// Cada nota é um item {t:'nota', texto, nome, oculta, ordem}.
+// As abas ficam como no Chrome: um do lado do outro, rolando para o lado.
+// O X de uma aba oculta a nota (não apaga). As ocultas ficam no botão do topo.
+
+List<Item> notasVisiveis() => Dados.i.doTipo(Tipo.nota).where((n) => n.d['oculta'] != true).toList()..sort(_porOrdem);
+List<Item> notasOcultas() => Dados.i.doTipo(Tipo.nota).where((n) => n.d['oculta'] == true).toList()..sort(_porOrdem);
+int _porOrdem(Item a, Item b) => numero(a.d['ordem']).compareTo(numero(b.d['ordem']));
+
+String nomeDaNota(Item n) {
+  if (n.txt('nome').isNotEmpty) return n.txt('nome');
+  final linha = n.txt('texto').trim().split('\n').first.trim();
+  if (linha.isEmpty) return 'Nota';
+  return linha.length > 18 ? '${linha.substring(0, 18)}…' : linha;
+}
+
+Future<String> novaNota() async {
+  final id = Dados.novoId();
+  await Dados.i.salvar(id, {
+    't': Tipo.nota,
+    'texto': '',
+    'nome': '',
+    'oculta': false,
+    'ordem': DateTime.now().millisecondsSinceEpoch,
+    'data': hoje(),
+  });
+  return id;
+}
+
+Future<void> _ocultar(String id, bool oculta) async {
+  final n = Dados.i.pegar(id);
+  if (n == null) return;
+  await Dados.i.salvar(id, {...n.d, 'oculta': oculta});
+}
+
+Future<void> _renomear(BuildContext context, Item n) async {
+  final c = TextEditingController(text: n.txt('nome'));
+  final r = await showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Nome da aba'),
+      content: TextField(
+        controller: c,
+        autofocus: true,
+        textCapitalization: TextCapitalization.sentences,
+        decoration: const InputDecoration(hintText: 'Sem nome: usa a 1ª linha da nota'),
+        onSubmitted: (v) => Navigator.pop(ctx, v),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, c.text), child: const Text('Salvar')),
+      ],
+    ),
+  );
+  if (r == null) return;
+  await Dados.i.salvar(n.id, {...n.d, 'nome': r.trim()});
+}
+
+/// Botão do topo: lista as notas ocultas para mostrar de volta ou apagar.
+Future<void> verNotasOcultas(BuildContext context, ValueChanged<String> aoMostrar) async {
+  await showDialog(
+    context: context,
+    builder: (ctx) => ListenableBuilder(
+      listenable: Dados.i,
+      builder: (ctx, _) {
+        final ocultas = notasOcultas();
+        return AlertDialog(
+          title: const Text('Notas ocultas'),
+          content: SizedBox(
+            width: 340,
+            child: ocultas.isEmpty
+                ? const Text('Nenhuma nota oculta.', style: TextStyle(color: Cores.apagado))
+                : ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final n in ocultas)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(nomeDaNota(n), maxLines: 1, overflow: TextOverflow.ellipsis),
+                          subtitle: n.txt('texto').trim().isEmpty
+                              ? null
+                              : Text(
+                                  n.txt('texto').trim(),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: Cores.apagado, fontSize: 12.5),
+                                ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: 'Apagar de vez',
+                                icon: const Icon(Icons.delete_outline_rounded, size: 20, color: Cores.vermelho),
+                                onPressed: () async {
+                                  final ok = await showDialog<bool>(
+                                    context: ctx,
+                                    builder: (c2) => AlertDialog(
+                                      title: Text('Apagar "${nomeDaNota(n)}"?'),
+                                      content: const Text('A nota some para sempre.'),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () => Navigator.pop(c2, false),
+                                          child: const Text('Cancelar'),
+                                        ),
+                                        FilledButton(
+                                          style: FilledButton.styleFrom(backgroundColor: Cores.vermelho),
+                                          onPressed: () => Navigator.pop(c2, true),
+                                          child: const Text('Apagar'),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                  if (ok == true) await Dados.i.apagar(n.id);
+                                },
+                              ),
+                              FilledButton(
+                                onPressed: () async {
+                                  await _ocultar(n.id, false);
+                                  aoMostrar(n.id);
+                                  if (ctx.mounted) Navigator.pop(ctx);
+                                },
+                                child: const Text('Mostrar'),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Fechar'))],
+        );
+      },
+    ),
+  );
+}
+
 class _Notas extends StatefulWidget {
-  const _Notas();
+  final String? atual;
+  final ValueChanged<String?> aoEscolher;
+  const _Notas({required this.atual, required this.aoEscolher});
   @override
   State<_Notas> createState() => _NotasState();
 }
 
 class _NotasState extends State<_Notas> {
-  static const _id = 'bloco_notas';
   final _c = TextEditingController();
   final _foco = FocusNode();
+  final _rolagem = ScrollController();
   Timer? _espera;
+  String? _id; // nota que está no campo de texto
 
   @override
   void initState() {
     super.initState();
-    _c.text = Dados.i.pegar(_id)?.txt('texto') ?? '';
     Dados.i.addListener(_daNuvem);
+    _carregar();
+  }
+
+  @override
+  void didUpdateWidget(_Notas old) {
+    super.didUpdateWidget(old);
+    if (old.atual != widget.atual) _carregar();
+  }
+
+  /// Nota escolhida (ou a primeira visível, ou cria uma se não tiver nenhuma).
+  String? get _escolhida {
+    final vis = notasVisiveis();
+    if (vis.any((n) => n.id == widget.atual)) return widget.atual;
+    return vis.isEmpty ? null : vis.first.id;
+  }
+
+  void _carregar() {
+    _gravarAgora();
+    _id = _escolhida;
+    _c.text = _id == null ? '' : (Dados.i.pegar(_id!)?.txt('texto') ?? '');
   }
 
   // Se a nota mudou em outro aparelho e não estou digitando, atualiza.
   void _daNuvem() {
-    final t = Dados.i.pegar(_id)?.txt('texto') ?? '';
+    if (!mounted) return;
+    if (_escolhida != _id) {
+      setState(_carregar);
+      return;
+    }
+    if (_id == null) return;
+    final t = Dados.i.pegar(_id!)?.txt('texto') ?? '';
     if (!_foco.hasFocus && t != _c.text) _c.text = t;
+  }
+
+  void _gravarAgora() {
+    if (_espera == null || _id == null) return;
+    _espera!.cancel();
+    _espera = null;
+    final n = Dados.i.pegar(_id!);
+    if (n != null) Dados.i.salvar(_id!, {...n.d, 'texto': _c.text, 'data': hoje()});
   }
 
   void _mudou(String t) {
     _espera?.cancel();
-    _espera = Timer(const Duration(milliseconds: 800), () {
-      Dados.i.salvar(_id, {'t': Tipo.nota, 'texto': t, 'data': hoje()});
-    });
+    _espera = Timer(const Duration(milliseconds: 800), _gravarAgora);
+  }
+
+  Future<void> _nova() async {
+    _gravarAgora();
+    final id = await novaNota();
+    widget.aoEscolher(id);
+    await Future.delayed(const Duration(milliseconds: 50));
+    if (_rolagem.hasClients) _rolagem.jumpTo(_rolagem.position.maxScrollExtent);
+    _foco.requestFocus();
+  }
+
+  Future<void> _ocultarAba(Item n) async {
+    _gravarAgora();
+    final vis = notasVisiveis();
+    final i = vis.indexWhere((e) => e.id == n.id);
+    await _ocultar(n.id, true);
+    if (n.id == _id) {
+      final resto = vis.where((e) => e.id != n.id).toList();
+      widget.aoEscolher(resto.isEmpty ? null : resto[(i).clamp(0, resto.length - 1)].id);
+    }
+    if (mounted) aviso(context, 'Nota oculta.', desfazer: () => _ocultar(n.id, false));
+  }
+
+  Future<void> _menu(Item n, Offset onde) async {
+    final r = await showMenu<String>(
+      context: context,
+      color: Cores.cartao,
+      position: RelativeRect.fromLTRB(onde.dx, onde.dy, onde.dx, onde.dy),
+      items: const [
+        PopupMenuItem(value: 'nome', child: Text('Renomear')),
+        PopupMenuItem(value: 'ocultar', child: Text('Ocultar')),
+      ],
+    );
+    if (!mounted) return;
+    if (r == 'nome') await _renomear(context, n);
+    if (r == 'ocultar') await _ocultarAba(n);
   }
 
   @override
   void dispose() {
-    _espera?.cancel();
-    if (_espera != null) Dados.i.salvar(_id, {'t': Tipo.nota, 'texto': _c.text, 'data': hoje()});
+    _gravarAgora();
     Dados.i.removeListener(_daNuvem);
     _c.dispose();
     _foco.dispose();
+    _rolagem.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => TextField(
-    controller: _c,
-    focusNode: _foco,
-    onChanged: _mudou,
-    maxLines: null,
-    expands: true,
-    textAlignVertical: TextAlignVertical.top,
-    textCapitalization: TextCapitalization.sentences,
-    style: const TextStyle(fontSize: 14, height: 1.4),
-    decoration: InputDecoration(hintText: 'Escreva suas notas aqui…', fillColor: Cores.cartao.withValues(alpha: 0.6)),
+  Widget build(BuildContext context) {
+    final vis = notasVisiveis();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // Abas das notas (rolam para o lado quando são muitas).
+        SizedBox(
+          height: 30,
+          child: Row(
+            children: [
+              Expanded(
+                child: ListView(
+                  controller: _rolagem,
+                  scrollDirection: Axis.horizontal,
+                  children: [
+                    for (final n in vis)
+                      _AbaNota(
+                        nome: nomeDaNota(n),
+                        ativa: n.id == _id,
+                        aoTocar: () {
+                          _gravarAgora();
+                          widget.aoEscolher(n.id);
+                        },
+                        aoFechar: () => _ocultarAba(n),
+                        aoMenu: (p) => _menu(n, p),
+                      ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Nova nota',
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                icon: const Icon(Icons.add_rounded, size: 20, color: Cores.destaque),
+                onPressed: _nova,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        Expanded(
+          child: _id == null
+              ? Center(
+                  child: TextButton.icon(
+                    onPressed: _nova,
+                    icon: const Icon(Icons.add_rounded),
+                    label: const Text('Nova nota'),
+                  ),
+                )
+              : TextField(
+                  controller: _c,
+                  focusNode: _foco,
+                  onChanged: _mudou,
+                  maxLines: null,
+                  expands: true,
+                  textAlignVertical: TextAlignVertical.top,
+                  textCapitalization: TextCapitalization.sentences,
+                  style: const TextStyle(fontSize: 14, height: 1.4),
+                  decoration: InputDecoration(
+                    hintText: 'Escreva suas notas aqui…',
+                    fillColor: Cores.cartao.withValues(alpha: 0.6),
+                  ),
+                ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Uma aba de nota, no jeito do Chrome: nome + X (o X oculta).
+/// Botão direito (ou segurar) abre Renomear / Ocultar. Duplo clique renomeia.
+class _AbaNota extends StatelessWidget {
+  final String nome;
+  final bool ativa;
+  final VoidCallback aoTocar, aoFechar;
+  final ValueChanged<Offset> aoMenu;
+  const _AbaNota({
+    required this.nome,
+    required this.ativa,
+    required this.aoTocar,
+    required this.aoFechar,
+    required this.aoMenu,
+  });
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(right: 4),
+    child: GestureDetector(
+      onSecondaryTapDown: (d) => aoMenu(d.globalPosition),
+      onLongPressStart: (d) => aoMenu(d.globalPosition),
+      child: Material(
+        color: ativa ? Cores.cartao2 : Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: BorderSide(color: ativa ? Cores.destaque.withValues(alpha: 0.5) : Cores.linha, width: 0.8),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: aoTocar,
+          child: Padding(
+            padding: const EdgeInsets.only(left: 10, right: 2),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 120),
+                  child: Text(
+                    nome,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 12.5, color: ativa ? Cores.texto : Cores.apagado),
+                  ),
+                ),
+                InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: aoFechar,
+                  child: const Padding(
+                    padding: EdgeInsets.all(4),
+                    child: Icon(Icons.close_rounded, size: 14, color: Cores.apagado),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    ),
   );
 }
