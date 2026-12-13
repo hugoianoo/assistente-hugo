@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'comum.dart';
 import 'dados.dart';
+import 'freelancers.dart';
 import 'tema.dart';
 
 enum TipoCampo { texto, data, hora, dinheiro, longo, categoria }
@@ -102,6 +103,7 @@ Future<void> editar(BuildContext context, String tipo, {String? id, Map<String, 
   if (!context.mounted) return;
   final item = Dados.i.pegar(novoId);
   if (item != null) await avisarChoque(context, item);
+  if (tipo == Tipo.trabalho && context.mounted) await mandarResumoFreelas(context, d);
 }
 
 /// Depois de salvar: se bater com outro horário, mostra o alerta piscando.
@@ -159,6 +161,9 @@ class _FormularioState extends State<_Formulario> {
   final _form = GlobalKey<FormState>();
   late final Map<String, TextEditingController> _c;
   late String _categoria;
+  // Trabalho: freelancers escolhidos (id → valor) e valor antigo sem nome.
+  final _freelas = <String, double>{};
+  double _freelaOutro = 0;
 
   List<Campo> get _campos => camposDe[widget.tipo]!;
 
@@ -168,6 +173,15 @@ class _FormularioState extends State<_Formulario> {
     _c = {for (final f in _campos) f.chave: TextEditingController(text: _textoInicial(f))};
     final cat = widget.valores['cat']?.toString();
     _categoria = categorias.contains(cat) ? cat! : 'Outros';
+    if (widget.tipo == Tipo.trabalho) {
+      final lista = (widget.valores['freelas'] as List?)?.cast<Map>() ?? const [];
+      for (final f in lista) {
+        if (Dados.i.pegar((f['id'] ?? '').toString()) != null) _freelas[f['id'].toString()] = numero(f['valor']);
+      }
+      _freelaOutro = widget.valores.containsKey('freelaOutro')
+          ? numero(widget.valores['freelaOutro'])
+          : (lista.isEmpty ? numero(widget.valores['freela']) : 0);
+    }
   }
 
   String _textoInicial(Campo f) {
@@ -225,6 +239,18 @@ class _FormularioState extends State<_Formulario> {
 
   Widget _campo(Campo f) {
     final c = _c[f.chave]!;
+    if (widget.tipo == Tipo.trabalho && f.chave == 'freela') {
+      return EscolhaFreelas(
+        iniciais: _freelas,
+        semNome: _freelaOutro,
+        aoMudar: (m, outro) {
+          _freelas
+            ..clear()
+            ..addAll(m);
+          _freelaOutro = outro;
+        },
+      );
+    }
     Widget w;
     switch (f.tipo) {
       case TipoCampo.categoria:
@@ -295,6 +321,14 @@ class _FormularioState extends State<_Formulario> {
         TipoCampo.categoria => _categoria,
         _ => t,
       };
+    }
+    if (widget.tipo == Tipo.trabalho) {
+      r['freelas'] = [
+        for (final e in _freelas.entries)
+          {'id': e.key, 'nome': Dados.i.pegar(e.key)?.txt('nome') ?? '', 'valor': e.value},
+      ];
+      r['freelaOutro'] = _freelaOutro;
+      r['freela'] = _freelas.values.fold<double>(0, (a, b) => a + b) + _freelaOutro;
     }
     Navigator.pop(context, r);
   }

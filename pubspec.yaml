@@ -49,6 +49,7 @@ dependencies:
   open_filex: ^5.0.0
   flutter_acrylic: ^1.1.4
   window_manager: ^0.7.2
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:

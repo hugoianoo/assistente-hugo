@@ -22,6 +22,7 @@ class Tipo {
   static const conta = 'bill';
   static const cartao = 'card';
   static const compraCartao = 'ccp';
+  static const freelancer = 'frl';
 }
 
 /// Um registro qualquer: compromisso, tarefa, trabalho, gasto ou recebimento.

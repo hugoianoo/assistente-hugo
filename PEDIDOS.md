@@ -1,11 +1,11 @@
-# Pedidos anotados (fazer tudo quando o Hugo der o "play")
+# Pedidos anotados (fazer quando o Hugo der o "play")
 
-## Mercado
-1. Ao apertar **Feito**, perguntar o meio de pagamento: **Nubank** (cartão), **Dinheiro** ou **Débito**.
-   - **Nubank:** o valor vira uma compra "Mercado" no cartão de crédito (entra na fatura), em vez de ir direto para Meus gastos. Só entra no Gastei quando pagar a fatura.
-   - **Dinheiro / Débito:** vai direto para Meus gastos (categoria Mercado), como hoje.
-
-## Assinaturas
-2. Assinatura marcada no **Nubank** (cartão): vai **só** para a fatura do cartão. **Nunca** aparece em Meus gastos (nem na categoria Assinaturas). Só conta em Meus gastos quando pagar a fatura (como "Fatura Nubank").
-   - No cadastro, trocar "Cai em qual cartão?" por **meio de pagamento**: Nubank / Dinheiro / Débito (igual ao mercado).
-   - **Dinheiro ou Débito**: aí sim vai para Meus gastos (categoria Assinaturas).
+## Freelancers e WhatsApp
+1. Cadastro de freelancers (nome, telefone/WhatsApp, função: freela, ajudante...).
+2. No trabalho, escolher um ou mais freelancers, cada um com seu valor combinado (o total soma no "freela" do Financeiro).
+3. Botão "Mandar no WhatsApp": abre o WhatsApp do freelancer com o resumo pronto (ele só aperta Enviar):
+   - nome do evento, local, dia, hora que começa, hora que termina, valor combinado e as observações do trabalho (se tiver).
+4. No formulário do trabalho, no lugar de "Quanto pago para freelance?": um check **"Tem freelance"**.
+   - Marcado: aparecem os freelancers cadastrados (ex.: Ricardo, Cauã, Renato); seleciona um ou mais, cada um com seu valor.
+   - Ao **Salvar**: abre o WhatsApp de cada selecionado com o resumo pronto (um por vez; ele aperta Enviar em cada).
+     Obs.: WhatsApp normal/Business app não deixa mandar sozinho — precisa apertar Enviar.
