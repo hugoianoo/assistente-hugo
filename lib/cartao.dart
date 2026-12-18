@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'assinaturas.dart';
 import 'comum.dart';
 import 'dados.dart';
+import 'duplicadas.dart';
 import 'tema.dart';
 import 'telas.dart' show nav;
 
@@ -718,7 +719,7 @@ Future<void> editarCompra(BuildContext context, [Item? c]) async {
     await apagarComDesfazer(context, c!.id);
   } else if (r == 'salvar') {
     final n = nome.text.trim();
-    await Dados.i.salvar(c?.id, {
+    final d = {
       ...?c?.d,
       't': Tipo.compraCartao,
       'titulo': n[0].toUpperCase() + n.substring(1),
@@ -726,7 +727,13 @@ Future<void> editarCompra(BuildContext context, [Item? c]) async {
       'parcelas': parcelas,
       'data': data,
       'cartao': cartao,
-    });
+    };
+    final doCartao = Dados.i.pegar(cartao!);
+    if (c == null && doCartao != null) {
+      await lancarConferindo(context, doCartao, [(Dados.novoId(), d)]);
+    } else {
+      await Dados.i.salvar(c?.id, d);
+    }
   }
 }
 
@@ -747,6 +754,7 @@ double faturasAPagar(String mes) => Dados.i
 /// Lê o texto colado. Devolve as compras prontas para salvar (id fixo: colar de novo não duplica).
 List<(String, Map<String, dynamic>)> lerCompras(String texto, Item cartao) {
   final r = <(String, Map<String, dynamic>)>[];
+  final vistos = <String, int>{};
   String? fatura;
   for (final bruta in texto.split('\n')) {
     final l = bruta.trim();
@@ -776,7 +784,10 @@ List<(String, Map<String, dynamic>)> lerCompras(String texto, Item cartao) {
       final primeira = _somarMes(fatura, -(parcela - 1));
       data = fechamentoFatura(cartao, primeira).subtract(const Duration(days: 1));
     }
-    final id = 'imp_${cartao.id}_${fatura ?? ''}_${l.hashCode & 0x7fffffff}';
+    // Duas linhas iguais são duas compras: a segunda ganha outro id.
+    final base = 'imp_${cartao.id}_${fatura ?? ''}_${l.hashCode & 0x7fffffff}';
+    final vez = vistos[base] = (vistos[base] ?? 0) + 1;
+    final id = vez == 1 ? base : '${base}_$vez';
     r.add((
       id,
       {
@@ -849,10 +860,13 @@ Future<void> colarCompras(BuildContext context) async {
   if (ok != true) return;
   final c = cartoes.where((e) => e.id == cartao).firstOrNull ?? cartoes.first;
   final lidas = lerCompras(texto.text, c);
-  for (final (id, d) in lidas) {
-    await Dados.i.salvar(id, d);
-  }
-  if (context.mounted) aviso(context, '${lidas.length} compras lançadas no ${c.titulo}.');
+  if (!context.mounted) return;
+  final entraram = await lancarConferindo(context, c, lidas);
+  if (!context.mounted) return;
+  aviso(
+    context,
+    entraram == null ? 'Nada foi lançado.' : '$entraram de ${lidas.length} compras lançadas no ${c.titulo}.',
+  );
 }
 
 // ======================= Meio de pagamento =======================
