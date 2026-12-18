@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:file_selector/file_selector.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'assinaturas.dart';
@@ -5,7 +8,6 @@ import 'comum.dart';
 import 'dados.dart';
 import 'duplicadas.dart';
 import 'tema.dart';
-import 'telas.dart' show nav;
 
 // ======================= Contas da fatura =======================
 //
@@ -92,6 +94,24 @@ double totalFatura(Item cartao, String mes) => itensDaFatura(cartao, mes).fold(0
 /// O pagamento da fatura (lançado em Meus gastos), se já pagou.
 Item? pagamentoFatura(Item cartao, String mes) => Dados.i.pegar('fatura_${cartao.id}_$mes');
 
+/// Fatura que venceu antes de o cartão ser cadastrado aqui: já foi resolvida fora do app.
+bool antesDoCadastro(Item cartao, String mes) {
+  final criado = numero(cartao.d['criado']).toInt();
+  final c = criado > 0 ? DateTime.fromMillisecondsSinceEpoch(criado) : dataDe(hoje());
+  return vencimentoFatura(cartao, mes).isBefore(DateTime(c.year, c.month, c.day));
+}
+
+/// Fatura em que a aba abre: a aberta agora, ou a anterior se já fechou e falta pagar.
+String faturaInicial(Item cartao) {
+  final atual = faturaDaData(cartao, dataDe(hoje()));
+  final anterior = _somarMes(atual, -1);
+  final falta =
+      !antesDoCadastro(cartao, anterior) &&
+      pagamentoFatura(cartao, anterior) == null &&
+      totalFatura(cartao, anterior) > 0;
+  return falta ? anterior : atual;
+}
+
 /// Limite usado: tudo das faturas ainda não pagas (da fatura aberta em diante).
 /// Parcelas futuras de compras contam; assinatura só conta depois de cobrada.
 /// Fatura que venceu antes de o cartão ser cadastrado aqui não conta: ela já
@@ -99,14 +119,11 @@ Item? pagamentoFatura(Item cartao, String mes) => Dados.i.pegar('fatura_${cartao
 double limiteUsado(Item cartao) {
   final hojeD = dataDe(hoje());
   final atual = faturaDaData(cartao, hojeD);
-  final criado = numero(cartao.d['criado']).toInt();
-  final c = criado > 0 ? DateTime.fromMillisecondsSinceEpoch(criado) : hojeD;
-  final cadastro = DateTime(c.year, c.month, c.day);
   var usado = 0.0;
   for (var k = -2; k <= 48; k++) {
     final m = _somarMes(atual, k);
     if (pagamentoFatura(cartao, m) != null) continue;
-    if (vencimentoFatura(cartao, m).isBefore(cadastro)) continue;
+    if (antesDoCadastro(cartao, m)) continue;
     usado += itensDaFatura(cartao, m, assinaturasAte: hojeD).fold<double>(0, (s, e) => s + e.$2);
   }
   return usado;
@@ -114,21 +131,31 @@ double limiteUsado(Item cartao) {
 
 // ======================= Tela =======================
 
-class TelaCartao extends StatelessWidget {
+class TelaCartao extends StatefulWidget {
   const TelaCartao({super.key});
+  @override
+  State<TelaCartao> createState() => _TelaCartaoState();
+}
+
+class _TelaCartaoState extends State<TelaCartao> {
+  /// Mês da fatura na tela. É só desta aba: não mexe no mês das outras.
+  String? _mes;
+
+  void _mudar(String atual, int n) => setState(() => _mes = _somarMes(atual, n));
 
   @override
   Widget build(BuildContext context) {
     final w = MediaQuery.sizeOf(context).width;
     final h = w < 600 ? 16.0 : 40.0;
-    final mes = mesDe(nav.mes);
     final cartoes = Dados.i.doTipo(Tipo.cartao)..sort((a, b) => numero(a.d['criado']).compareTo(numero(b.d['criado'])));
+    if (_mes == null && cartoes.isNotEmpty) _mes = (cartoes.map(faturaInicial).toList()..sort()).first;
+    final mes = _mes ?? mesDe(DateTime.now());
     return ListView(
       padding: EdgeInsets.fromLTRB(h, 12, h, 100),
       children: [
         Cabecalho(
           'Cartão de crédito',
-          acoes: [Paginador('Fatura de ${nomeMes(nav.mes)}', () => nav.mudarMes(-1), () => nav.mudarMes(1))],
+          acoes: [Paginador('Fatura de ${nomeMes(dataDe('$mes-01'))}', () => _mudar(mes, -1), () => _mudar(mes, 1))],
         ),
         Wrap(
           spacing: 8,
@@ -231,6 +258,9 @@ class _CartaoState extends State<_Cartao> {
     if (pago != null) {
       situacao = 'Paga em ${diaMes(pago.data)} · ${reais(pago.valor('valor'))}';
       corSit = Cores.verde;
+    } else if (antesDoCadastro(c, mes)) {
+      situacao = 'De antes do cadastro · não entra na conta';
+      corSit = Cores.apagado;
     } else if (dif < 0) {
       situacao = 'Atrasada · venceu dia ${venc.day}';
       corSit = Cores.vermelho;
@@ -746,7 +776,7 @@ Future<void> editarCompra(BuildContext context, [Item? c]) async {
 /// Para a previsão de Meus gastos: faturas do mês ainda não pagas.
 double faturasAPagar(String mes) => Dados.i
     .doTipo(Tipo.cartao)
-    .where((c) => pagamentoFatura(c, mes) == null)
+    .where((c) => pagamentoFatura(c, mes) == null && !antesDoCadastro(c, mes))
     .fold(0, (s, c) => s + totalFatura(c, mes));
 
 // ======================= Colar compras =======================
@@ -757,12 +787,93 @@ double faturasAPagar(String mes) => Dados.i
 //   02/11/2026; Atacadão; 239,75               ← à vista
 //   01/11/2026; Estorno Laroche; -68,26        ← estorno (negativo)
 
+// Também aceita a lista do Nubank do jeito que ela vem: o CSV
+// (date,title,amount) e o OFX. Ela é convertida para o formato acima.
+
+/// Converte a lista do Nubank (CSV ou OFX). Outro texto volta como estava.
+String converterNubank(String texto, Item cartao) {
+  final linhas = <(DateTime, String, double)>[];
+  if (texto.contains('<STMTTRN>')) {
+    for (final b in RegExp(r'<STMTTRN>(.*?)(?=</STMTTRN>|<STMTTRN>|$)', dotAll: true).allMatches(texto)) {
+      String campo(String k) => RegExp('<$k>([^<\\r\\n]*)').firstMatch(b.group(1)!)?.group(1)?.trim() ?? '';
+      final d = RegExp(r'^(\d{4})(\d{2})(\d{2})').firstMatch(campo('DTPOSTED'));
+      final v = double.tryParse(campo('TRNAMT').replaceAll(',', '.'));
+      if (d == null || v == null) continue;
+      final nome = campo('MEMO').isNotEmpty ? campo('MEMO') : campo('NAME');
+      // No OFX a compra é negativa.
+      linhas.add((
+        DateTime(int.parse(d.group(1)!), int.parse(d.group(2)!), int.parse(d.group(3)!)),
+        nome.replaceAll('&amp;', '&'),
+        -v,
+      ));
+    }
+  } else {
+    final comCategoria = RegExp(r'^\W*date\W+category\W', caseSensitive: false, multiLine: true).hasMatch(texto);
+    final re = RegExp(
+      r'^"?(\d{4})-(\d{2})-(\d{2})"?\s*[,;\t]\s*(.+?)\s*(?:,\s*"?(-?\d+(?:\.\d+)?)"?|[;\t]\s*"?(-?[\d.,]+)"?)$',
+    );
+    for (final bruta in texto.split('\n')) {
+      final m = re.firstMatch(bruta.trim());
+      if (m == null) continue;
+      var nome = m.group(4)!;
+      if (comCategoria) nome = nome.replaceFirst(RegExp(r'^[^,;\t]*[,;\t]\s*'), '');
+      if (nome.length > 1 && nome.startsWith('"') && nome.endsWith('"')) {
+        nome = nome.substring(1, nome.length - 1).replaceAll('""', '"');
+      }
+      linhas.add((
+        DateTime(int.parse(m.group(1)!), int.parse(m.group(2)!), int.parse(m.group(3)!)),
+        nome,
+        m.group(5) != null ? double.parse(m.group(5)!) : numero(m.group(6)),
+      ));
+    }
+  }
+  // Pagamento da fatura não é compra.
+  linhas.removeWhere((l) => l.$3 == 0 || (l.$3 < 0 && l.$2.toLowerCase().startsWith('pagamento recebido')));
+  if (linhas.isEmpty) return texto;
+
+  // O Nubank exporta uma fatura por vez: vale a do lançamento mais recente
+  // (as parcelas vêm com a data da véspera). Período maior: cada uma pela data.
+  final datas = linhas.map((l) => l.$1).toList()..sort();
+  final umaSo = datas.last.difference(datas.first).inDays <= 35;
+  final porFatura = <String, List<String>>{};
+  for (final (data, nome, valor) in linhas) {
+    final f = faturaDaData(cartao, umaSo ? datas.last : data);
+    final abre = fechamentoFatura(cartao, _somarMes(f, -1));
+    final d = data.isBefore(abre) ? abre : data;
+    final p = RegExp(r'^(.*?)\s*-\s*Parcela\s+(\d+)\s*/\s*(\d+)$', caseSensitive: false).firstMatch(nome);
+    final titulo = (p?.group(1) ?? nome).replaceAll(';', ' ').trim();
+    String dois(int n) => n.toString().padLeft(2, '0');
+    // A data da parcela fica como veio; é a fatura que diz onde ela cai.
+    final dia = p != null ? data : d;
+    (porFatura[f] ??= []).add(
+      '${dois(dia.day)}/${dois(dia.month)}/${dia.year}; $titulo; ${valor.toStringAsFixed(2).replaceAll('.', ',')}'
+      '${p != null ? '; ${p.group(2)}/${p.group(3)}' : ''}',
+    );
+  }
+  return [
+    for (final e in porFatura.entries) ...['Fatura ${e.key}', ...e.value],
+  ].join('\n');
+}
+
+/// Abre o seletor do aparelho e devolve o texto do arquivo, ou null se desistiu.
+Future<String?> _escolherArquivo() async {
+  // Sem filtro de tipo: o Android não conhece .ofx e esconderia o arquivo.
+  final f = await openFile();
+  if (f == null) return null;
+  final bytes = await f.readAsBytes();
+  try {
+    return utf8.decode(bytes);
+  } on FormatException {
+    return latin1.decode(bytes);
+  }
+}
+
 /// Lê o texto colado. Devolve as compras prontas para salvar (id fixo: colar de novo não duplica).
 List<(String, Map<String, dynamic>)> lerCompras(String texto, Item cartao) {
   final r = <(String, Map<String, dynamic>)>[];
   final vistos = <String, int>{};
   String? fatura;
-  for (final bruta in texto.split('\n')) {
+  for (final bruta in converterNubank(texto, cartao).split('\n')) {
     final l = bruta.trim();
     if (l.isEmpty) continue;
     final f = RegExp(r'^fatura\s+(\d{4})-(\d{2})', caseSensitive: false).firstMatch(l);
@@ -820,6 +931,12 @@ Future<void> colarCompras(BuildContext context) async {
       builder: (ctx, mudar) {
         final c = cartoes.where((e) => e.id == cartao).firstOrNull ?? cartoes.first;
         final lidas = lerCompras(texto.text, c);
+        final faturas = RegExp(
+          r'^fatura\s+(\d{4}-\d{2})',
+          caseSensitive: false,
+          multiLine: true,
+        ).allMatches(converterNubank(texto.text, c)).map((m) => m.group(1)!).toSet();
+        final onde = faturas.length == 1 ? 'na fatura de ${nomeMes(dataDe('${faturas.first}-01'))}' : 'no total';
         final soma = lidas.fold<double>(0, (s, e) {
           final n = (e.$2['parcelas'] as int);
           return s + (e.$2['valor'] as double) / n;
@@ -836,20 +953,36 @@ Future<void> colarCompras(BuildContext context) async {
                   EscolhaCartao(cartao, (x) => mudar(() => cartao = x)),
                   const SizedBox(height: 12),
                 ],
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    String? t;
+                    try {
+                      t = await _escolherArquivo();
+                    } catch (_) {
+                      if (ctx.mounted) aviso(ctx, 'Não consegui abrir esse arquivo.');
+                    }
+                    if (t == null || !ctx.mounted) return;
+                    texto.text = t;
+                    mudar(() {});
+                  },
+                  icon: const Icon(Icons.upload_file_rounded, size: 18),
+                  label: const Text('Escolher arquivo do Nubank (OFX ou CSV)'),
+                ),
+                const SizedBox(height: 12),
                 TextField(
                   controller: texto,
                   autofocus: true,
                   minLines: 8,
                   maxLines: 14,
                   style: const TextStyle(fontSize: 13),
-                  decoration: const InputDecoration(hintText: 'Cole aqui a lista de compras'),
+                  decoration: const InputDecoration(hintText: 'Ou cole aqui a lista de compras'),
                   onChanged: (_) => mudar(() {}),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   lidas.isEmpty
                       ? 'Nenhuma compra reconhecida ainda.'
-                      : '${lidas.length} compras · ${reais(soma)} nesta fatura',
+                      : '${lidas.length} compras · ${reais(soma)} $onde',
                   style: const TextStyle(color: Cores.apagado),
                 ),
               ],

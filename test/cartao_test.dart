@@ -111,4 +111,57 @@ void main() {
     expect(totalFatura(nu, atual), closeTo(100, 0.01));
     expect(limiteUsado(nu), closeTo(800, 0.01));
   });
+
+  group('lista do Nubank', () {
+    final nu = Item('nu', {'t': Tipo.cartao, 'titulo': 'Nubank', 'fecha': 25, 'vence': 1});
+    const csv =
+        'date,title,amount\n2026-11-24,Loja - Shop.com - Parcela 11/18,117.22\n'
+        '2026-11-24,App Foto,7.99\n2026-12-01,"Bar, Cia",1035.00\n2026-12-02,Estorno X,-68.26\n'
+        '2026-12-18,Pagamento recebido,-500.00\n';
+    const ofx =
+        '<OFX><STMTTRN>\n<DTPOSTED>20261124000000[-3:BRT]</DTPOSTED>\n<TRNAMT>-117.22</TRNAMT>\n'
+        '<MEMO>Loja - Shop.com - Parcela 11/18</MEMO>\n</STMTTRN>\n'
+        '<STMTTRN>\n<DTPOSTED>20261124000000[-3:BRT]</DTPOSTED>\n<TRNAMT>-7.99</TRNAMT>\n<MEMO>App Foto</MEMO>\n</STMTTRN>\n'
+        '<STMTTRN>\n<DTPOSTED>20261201000000[-3:BRT]</DTPOSTED>\n<TRNAMT>-1035.00</TRNAMT>\n<MEMO>Bar, Cia</MEMO>\n</STMTTRN>\n'
+        '<STMTTRN>\n<DTPOSTED>20261202000000[-3:BRT]</DTPOSTED>\n<TRNAMT>68.26</TRNAMT>\n<MEMO>Estorno X</MEMO>\n</STMTTRN>\n'
+        '<STMTTRN>\n<DTPOSTED>20261218000000[-3:BRT]</DTPOSTED>\n<TRNAMT>500.00</TRNAMT>\n<MEMO>Pagamento recebido</MEMO>\n</STMTTRN></OFX>';
+
+    test('CSV e OFX dão o mesmo resultado, na fatura certa e sem o pagamento', () {
+      const certo =
+          'Fatura 2027-01\n24/11/2026; Loja - Shop.com; 117,22; 11/18\n25/11/2026; App Foto; 7,99\n'
+          '01/12/2026; Bar, Cia; 1035,00\n02/12/2026; Estorno X; -68,26';
+      expect(converterNubank(csv, nu), certo);
+      expect(converterNubank(ofx, nu), certo);
+      expect(converterNubank(ofx.replaceAll('\n', '\r\n'), nu), certo);
+      expect(lerCompras(ofx, nu).length, 4);
+    });
+    test('a lista no formato do app continua igual', () {
+      const t = 'Fatura 2026-12\n02/11/2026; Atacadão; 239,75';
+      expect(converterNubank(t, nu), t);
+    });
+  });
+
+  test('fatura de antes do cadastro não entra na previsão nem abre a aba', () async {
+    final h = DateTime.now();
+    final d = {'t': Tipo.cartao, 'titulo': 'Nu', 'fecha': 25, 'vence': 1, 'criado': h.millisecondsSinceEpoch};
+    Future<void> por(String id, Map<String, dynamic> m) async {
+      try {
+        await Dados.i.salvar(id, m);
+      } catch (_) {}
+    }
+
+    await por('prev', d);
+    final c = Dados.i.pegar('prev')!;
+    final atual = faturaDaData(c, DateTime(h.year, h.month, h.day));
+    final v = vencimentoFatura(c, atual);
+    final velha = DateTime(v.year, v.month - 2, 1).toIso8601String().substring(0, 7);
+    for (final (id, m) in lerCompras('Fatura $atual\n01/01/2026; TV; 100,00; 4/10', c)) {
+      await por(id, m);
+    }
+    expect(totalFatura(c, velha), closeTo(100, 0.01));
+    expect(antesDoCadastro(c, velha), true);
+    final semCartao = faturasAPagar(velha);
+    await por('prev', {...d, 'criado': DateTime(2020).millisecondsSinceEpoch});
+    expect(faturasAPagar(velha) - semCartao, closeTo(100, 0.01));
+  });
 }
