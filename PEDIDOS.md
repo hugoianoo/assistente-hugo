@@ -19,3 +19,10 @@
    - Botão no endereço que abre o **Waze** já com o destino.
    - O campo aceita: link do Waze, link do Google Maps ou endereço escrito.
    - No resumo do WhatsApp para o freelancer: vão os **dois links** (Waze e Google Maps), a pessoa toca e cai na rota.
+
+## Cartão: aviso de duplicados (anotado em 18/12, esperando o "pode")
+7. Ao adicionar compra (+ Compra ou Colar compras), procurar possíveis repetidas: nas compras do cartão e nas Assinaturas.
+   - Mostrar a lista lado a lado, como o Windows faz com arquivo repetido.
+   - Em cada uma escolher: manter a que já existe, manter a nova, ou manter as duas.
+   - Nada é apagado sem ele escolher.
+   - Parecida com uma **assinatura**: sempre fica a da assinatura (já vem marcado). Se o app errou e não é assinatura, ele marca "manter as duas". A assinatura nunca é apagada por aqui.

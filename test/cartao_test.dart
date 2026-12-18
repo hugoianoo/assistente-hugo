@@ -47,4 +47,48 @@ void main() {
     ];
     expect(comprasDoCartao(c, itens).map((e) => e.id), ['a']);
   });
+
+  test('limite usado: assinatura só conta depois de cobrada, parcela conta toda', () async {
+    // Sem Firebase no teste: salvar guarda na memória e a parte da nuvem falha.
+    Future<void> por(String id, Map<String, dynamic> d) async {
+      try {
+        await Dados.i.salvar(id, d);
+      } catch (_) {}
+    }
+
+    final hojeD = DateTime.now();
+    String dia(DateTime d) => d.toIso8601String().substring(0, 10);
+    final amanha = DateTime(hojeD.year, hojeD.month, hojeD.day + 1);
+    final nu = Item('lim', {'t': Tipo.cartao, 'titulo': 'Nu', 'fecha': 25, 'vence': 1});
+    // Cobra amanhã: ainda não foi cobrada, então o limite fica zerado.
+    await por('s1', {
+      't': Tipo.assinatura,
+      'titulo': 'Futura',
+      'valor': 100,
+      'dia': amanha.day,
+      'cartao': 'lim',
+      'desde': dia(amanha),
+    });
+    expect(totalFatura(nu, faturaDaData(nu, amanha)), 100);
+    expect(limiteUsado(nu), 0);
+    // Cobrada hoje: conta uma vez só, não os próximos 4 anos.
+    await por('s2', {
+      't': Tipo.assinatura,
+      'titulo': 'De hoje',
+      'valor': 30,
+      'dia': hojeD.day,
+      'cartao': 'lim',
+      'desde': dia(hojeD),
+    });
+    expect(limiteUsado(nu), 30);
+    await por('c1', {
+      't': Tipo.compraCartao,
+      'titulo': 'TV',
+      'valor': 1200,
+      'parcelas': 12,
+      'data': dia(hojeD),
+      'cartao': 'lim',
+    });
+    expect(limiteUsado(nu), closeTo(1230, 0.01));
+  });
 }

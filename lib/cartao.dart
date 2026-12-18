@@ -61,7 +61,8 @@ int parcelasDe(Item compra) => numero(compra.d['parcelas']).toInt().clamp(1, 48)
 typedef LinhaFatura = (String, double, String, Item);
 
 /// Tudo o que cai na fatura do cartão naquele mês.
-List<LinhaFatura> itensDaFatura(Item cartao, String mes) {
+/// Com [assinaturasAte], só entram as assinaturas cobradas até esse dia.
+List<LinhaFatura> itensDaFatura(Item cartao, String mes, {DateTime? assinaturasAte}) {
   final r = <LinhaFatura>[];
   for (final c in Dados.i.doTipo(Tipo.compraCartao).where((e) => e.txt('cartao') == cartao.id)) {
     final n = parcelasDe(c);
@@ -78,6 +79,7 @@ List<LinhaFatura> itensDaFatura(Item cartao, String mes) {
     final inicio = DateTime(desde.year, desde.month);
     for (final d in cobrancasEntre(s, de, ate.subtract(const Duration(days: 1)))) {
       if (d.isBefore(inicio)) continue;
+      if (assinaturasAte != null && d.isAfter(assinaturasAte)) continue;
       r.add((s.titulo, s.valor('valor'), 'Assinatura · ${diaMes(iso(d))}', s));
     }
   }
@@ -90,13 +92,15 @@ double totalFatura(Item cartao, String mes) => itensDaFatura(cartao, mes).fold(0
 Item? pagamentoFatura(Item cartao, String mes) => Dados.i.pegar('fatura_${cartao.id}_$mes');
 
 /// Limite usado: tudo das faturas ainda não pagas (da fatura aberta em diante).
+/// Parcelas futuras de compras contam; assinatura só conta depois de cobrada.
 double limiteUsado(Item cartao) {
-  final atual = faturaDaData(cartao, dataDe(hoje()));
+  final hojeD = dataDe(hoje());
+  final atual = faturaDaData(cartao, hojeD);
   var usado = 0.0;
   for (var k = -2; k <= 48; k++) {
     final m = _somarMes(atual, k);
     if (pagamentoFatura(cartao, m) != null) continue;
-    usado += totalFatura(cartao, m);
+    usado += itensDaFatura(cartao, m, assinaturasAte: hojeD).fold<double>(0, (s, e) => s + e.$2);
   }
   return usado;
 }
