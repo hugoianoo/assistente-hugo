@@ -1,4 +1,5 @@
 import 'package:assistente_hugo/freelancers.dart';
+import 'package:assistente_hugo/mapas.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -27,5 +28,20 @@ void main() {
     expect(r, contains('R\$'));
     expect(r, contains('300,00'));
     expect(r, contains('levar roupa social'));
+  });
+
+  test('endereço vira link do Waze e do Google Maps', () {
+    final a = lerDestino('Rua das Flores, 100, Belo Horizonte');
+    expect(a.linkWaze, startsWith('https://waze.com/ul?q=Rua%20das%20Flores'));
+    expect(a.linkMaps, contains('destination=Rua%20das%20Flores'));
+    final b = lerDestino('https://www.google.com/maps/place/Mineir%C3%A3o/@-19.8658,-43.9711,17z/data=!3m1');
+    expect(b.lat, closeTo(-19.8658, 0.0001));
+    expect(b.linkWaze, 'https://waze.com/ul?ll=-19.8658,-43.9711&navigate=yes');
+    final c = lerDestino('https://waze.com/ul?ll=-19.9,-43.9&navigate=yes');
+    expect(c.lat, -19.9);
+    expect(c.linkMaps, contains('destination=-19.9,-43.9'));
+    final r = resumoParaFreela({'titulo': 'Show', 'endereco': 'https://waze.com/ul?ll=-19.9,-43.9'}, 0);
+    expect(r, contains('• Waze: https://waze.com/ul?ll=-19.9,-43.9'));
+    expect(r, isNot(contains('• Local: https')));
   });
 }

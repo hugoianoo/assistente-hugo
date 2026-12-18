@@ -3,9 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'comum.dart';
 import 'dados.dart';
 import 'freelancers.dart';
+import 'mapas.dart';
 import 'tema.dart';
 
-enum TipoCampo { texto, data, hora, dinheiro, longo, categoria }
+enum TipoCampo { texto, data, dataOpcional, hora, dinheiro, longo, categoria, endereco }
 
 class Campo {
   final String chave, rotulo;
@@ -30,11 +31,13 @@ const camposDe = <String, List<Campo>>{
   Tipo.trabalho: [
     Campo('titulo', 'Trabalho (ex.: ensaio, casamento)', TipoCampo.texto, true),
     Campo('local', 'Local'),
-    Campo('endereco', 'Endereço'),
+    Campo('endereco', 'Endereço, link do Google Maps ou do Waze', TipoCampo.endereco),
     Campo('data', 'Data de início', TipoCampo.data, true),
     Campo('inicio', 'Hora de início', TipoCampo.hora),
     Campo('dataFim', 'Data de término', TipoCampo.data),
     Campo('fim', 'Hora de término', TipoCampo.hora),
+    Campo('entrega', 'Data de entrega (opcional)', TipoCampo.dataOpcional),
+    Campo('entregaHora', 'Horário de entrega', TipoCampo.hora),
     Campo('cobrado', 'Quanto cobrei (R\$)', TipoCampo.dinheiro),
     Campo('freela', 'Quanto pago de freelancer (R\$)', TipoCampo.dinheiro),
     Campo('obs', 'Observações', TipoCampo.longo),
@@ -76,6 +79,8 @@ Future<void> editar(BuildContext context, String tipo, {String? id, Map<String, 
   );
   if (r == null || !context.mounted) return;
   if (r['_apagar'] == true) {
+    if (tipo == Tipo.trabalho) await Dados.i.apagar(idTarefaEntrega(id!));
+    if (!context.mounted) return;
     await apagarComDesfazer(context, id!);
     return;
   }
@@ -100,6 +105,7 @@ Future<void> editar(BuildContext context, String tipo, {String? id, Map<String, 
   }
   final novoId = id ?? Dados.novoId();
   await Dados.i.salvar(novoId, d);
+  if (tipo == Tipo.trabalho) await sincronizarEntrega(novoId);
   if (!context.mounted) return;
   final item = Dados.i.pegar(novoId);
   if (item != null) await avisarChoque(context, item);
@@ -186,6 +192,7 @@ class _FormularioState extends State<_Formulario> {
 
   String _textoInicial(Campo f) {
     final v = widget.valores[f.chave];
+    if (f.tipo == TipoCampo.dataOpcional) return (v ?? '').toString();
     if (f.tipo == TipoCampo.dinheiro) {
       final n = numero(v);
       return n == 0 ? '' : n.toStringAsFixed(2).replaceAll('.', ',');
@@ -215,7 +222,7 @@ class _FormularioState extends State<_Formulario> {
   Future<void> _escolherData(TextEditingController c) async {
     final d = await showDatePicker(
       context: context,
-      initialDate: dataDe(c.text),
+      initialDate: c.text.isEmpty ? DateTime.now() : dataDe(c.text),
       firstDate: DateTime(2020),
       lastDate: DateTime(2100),
       locale: const Locale('pt', 'BR'),
@@ -271,6 +278,42 @@ class _FormularioState extends State<_Formulario> {
             decoration: InputDecoration(labelText: f.rotulo, suffixIcon: const Icon(Icons.calendar_today, size: 18)),
             child: Text(
               '${diasLongos[d.weekday - 1]}, ${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}',
+            ),
+          ),
+        );
+      case TipoCampo.dataOpcional:
+        final vazio = c.text.isEmpty;
+        final d = vazio ? DateTime.now() : dataDe(c.text);
+        w = InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onTap: () => _escolherData(c),
+          child: InputDecorator(
+            decoration: InputDecoration(
+              labelText: f.rotulo,
+              suffixIcon: vazio
+                  ? const Icon(Icons.calendar_today, size: 18)
+                  : IconButton(icon: const Icon(Icons.close, size: 18), onPressed: () => setState(c.clear)),
+            ),
+            child: Text(
+              vazio
+                  ? 'Sem data'
+                  : '${diasLongos[d.weekday - 1]}, ${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}',
+              style: vazio ? const TextStyle(color: Cores.apagado) : null,
+            ),
+          ),
+        );
+      case TipoCampo.endereco:
+        w = TextFormField(
+          controller: c,
+          decoration: InputDecoration(
+            labelText: f.rotulo,
+            suffixIcon: IconButton(
+              tooltip: 'Abrir a rota no Waze',
+              icon: const Icon(Icons.navigation_rounded, size: 20, color: Cores.destaque),
+              onPressed: () async {
+                final ok = await abrirNoWaze(c.text, local: _c['local']?.text ?? '');
+                if (!ok && mounted) aviso(context, 'Escreva o endereço ou cole o link do mapa.');
+              },
             ),
           ),
         );
@@ -364,5 +407,36 @@ class _FormularioState extends State<_Formulario> {
         FilledButton(onPressed: _salvar, child: const Text('Salvar')),
       ],
     );
+  }
+}
+
+// ======================= Entrega do trabalho → tarefa =======================
+
+String idTarefaEntrega(String jobId) => 'entrega_$jobId';
+
+/// Cria, muda ou tira a tarefa "Entregar: ..." do trabalho.
+/// Só aparece em Tarefas (a Agenda do mês não mostra tarefas).
+Future<void> sincronizarEntrega(String jobId) async {
+  final j = Dados.i.pegar(jobId);
+  final tid = idTarefaEntrega(jobId);
+  final atual = Dados.i.pegar(tid);
+  final dia = j?.txt('entrega') ?? '';
+  if (j == null || dia.isEmpty) {
+    if (atual != null) await Dados.i.apagar(tid);
+    return;
+  }
+  final hora = j.txt('entregaHora');
+  final novo = {
+    't': Tipo.tarefa,
+    'titulo': 'Entregar: ${j.titulo}${hora.isNotEmpty ? ' até $hora' : ''}',
+    'data': dia,
+    'hora': hora,
+    'semana': iso(segunda(dataDe(dia))),
+    'feita': atual?.d['feita'] ?? false,
+    'criado': atual?.d['criado'] ?? DateTime.now().millisecondsSinceEpoch,
+    'trabalho': jobId,
+  };
+  if (atual == null || atual.titulo != novo['titulo'] || atual.txt('data') != dia || atual.txt('hora') != hora) {
+    await Dados.i.salvar(tid, novo);
   }
 }

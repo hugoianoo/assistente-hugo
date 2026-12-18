@@ -4,6 +4,7 @@ import 'comum.dart';
 import 'contas.dart';
 import 'dados.dart';
 import 'formularios.dart';
+import 'mapas.dart';
 import 'tema.dart';
 
 /// Estado de navegação compartilhado: mês, semana e dia selecionados.
@@ -506,7 +507,32 @@ void detalheTrabalho(BuildContext context, String id) {
         }()),
       ),
     if (j.txt('local').isNotEmpty) ('Local', Text(j.txt('local'))),
-    if (j.txt('endereco').isNotEmpty) ('Endereço', SelectableText(j.txt('endereco'))),
+    if (j.txt('endereco').isNotEmpty || j.txt('local').isNotEmpty)
+      (
+        'Endereço',
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          children: [
+            if (j.txt('endereco').isNotEmpty)
+              ehLink(j.txt('endereco')) ? const Text('Link do mapa') : SelectableText(j.txt('endereco')),
+            TextButton.icon(
+              style: TextButton.styleFrom(visualDensity: VisualDensity.compact, padding: EdgeInsets.zero),
+              onPressed: () => abrirNoWaze(j.txt('endereco'), local: j.txt('local')),
+              icon: const Icon(Icons.navigation_rounded, size: 18),
+              label: const Text('Abrir no Waze'),
+            ),
+          ],
+        ),
+      ),
+    if (j.txt('entrega').isNotEmpty)
+      (
+        'Entrega',
+        Text(() {
+          final e = dataDe(j.txt('entrega'));
+          return '${diasLongos[e.weekday - 1]}, ${e.day} de ${meses[e.month - 1]}${j.txt('entregaHora').isNotEmpty ? ' até ${j.txt('entregaHora')}' : ''}';
+        }()),
+      ),
     ('Cobrei', Valor(j.valor('cobrado'), Cores.verde)),
     ('Freelancer', Valor(j.valor('freela'), Cores.vermelho)),
     ('Sobra', Valor(sobra, Cores.doSaldo(sobra))),

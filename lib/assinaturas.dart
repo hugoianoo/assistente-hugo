@@ -86,6 +86,10 @@ class Cobrancas {
   static Future<void> lancar() async {
     if (Dados.i.carregando) return;
     // Gastos recorrentes antigos sem data de início: começam neste mês.
+    // Tarefa de entrega de um trabalho que foi apagado: sai também.
+    for (final t in Dados.i.doTipo(Tipo.tarefa).where((t) => t.id.startsWith('entrega_'))) {
+      if (Dados.i.pegar(t.txt('trabalho')) == null) await Dados.i.apagar(t.id);
+    }
     for (final c in Dados.i.doTipo(Tipo.conta).where((c) => c.txt('desde').isEmpty)) {
       await Dados.i.salvar(c.id, {...c.d, 'desde': hoje()});
     }

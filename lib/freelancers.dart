@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'dados.dart';
+import 'mapas.dart';
 import 'tema.dart';
 
 // ======================= Freelancers =======================
@@ -26,11 +27,13 @@ String _data(String s) {
 }
 
 /// Texto do resumo que vai para o freelancer.
-String resumoParaFreela(Map<String, dynamic> job, double valor) {
+String resumoParaFreela(Map<String, dynamic> job, double valor, {Destino? destino}) {
   String t(String k) => (job[k] ?? '').toString().trim();
   final b = StringBuffer('*${t('titulo').isEmpty ? 'Trabalho' : t('titulo')}*\n');
-  if (t('local').isNotEmpty || t('endereco').isNotEmpty) {
-    final partes = [t('local'), t('endereco')].where((e) => e.isNotEmpty).join(' — ');
+  // Endereço escrito aparece; link de mapa vira as linhas do Waze e do Google Maps.
+  final endereco = ehLink(t('endereco')) ? '' : t('endereco');
+  if (t('local').isNotEmpty || endereco.isNotEmpty) {
+    final partes = [t('local'), endereco].where((e) => e.isNotEmpty).join(' — ');
     b.writeln('• Local: $partes');
   }
   if (t('data').isNotEmpty) {
@@ -44,6 +47,11 @@ String resumoParaFreela(Map<String, dynamic> job, double valor) {
   if (t('inicio').isNotEmpty) b.writeln('• Começa: ${t('inicio')}');
   if (t('fim').isNotEmpty) b.writeln('• Termina: ${t('fim')}');
   if (valor > 0) b.writeln('• Valor: ${reais(valor)}');
+  final d = destino ?? lerDestino(t('endereco'), local: t('local'));
+  if (!d.vazio && (t('endereco').isNotEmpty || t('local').isNotEmpty)) {
+    b.writeln('\n• Waze: ${d.linkWaze}');
+    b.writeln('• Google Maps: ${d.linkMaps}');
+  }
   if (t('obs').isNotEmpty) b.write('\nObs.: ${t('obs')}');
   return b.toString().trim();
 }
@@ -60,6 +68,9 @@ Future<void> mandarResumoFreelas(BuildContext context, Map<String, dynamic> job)
   final lista = (job['freelas'] as List?)?.cast<Map>() ?? const [];
   if (lista.isEmpty) return;
   final enviados = <int>{};
+  // Link curto do Google Maps: descobre o lugar antes de montar a mensagem.
+  final destino = await acharDestino((job['endereco'] ?? '').toString(), local: (job['local'] ?? '').toString());
+  if (!context.mounted) return;
   await showDialog(
     context: context,
     builder: (ctx) => StatefulBuilder(
@@ -102,7 +113,7 @@ Future<void> mandarResumoFreelas(BuildContext context, Map<String, dynamic> job)
                                   ? FilledButton.styleFrom(backgroundColor: Cores.cartao2, foregroundColor: Cores.texto)
                                   : null,
                               onPressed: () async {
-                                await abrirWhatsApp(fone, resumoParaFreela(job, valor));
+                                await abrirWhatsApp(fone, resumoParaFreela(job, valor, destino: destino));
                                 mudar(() => enviados.add(i));
                               },
                               icon: Icon(enviados.contains(i) ? Icons.check_rounded : Icons.send_rounded, size: 18),

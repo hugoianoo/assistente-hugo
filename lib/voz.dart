@@ -69,10 +69,10 @@ Comando entender(String frase, {DateTime? agora, bool preferirTarefa = false}) {
     final desc = _descricaoGasto(s);
     final doTrabalho = _r(r'\b(gasolina|combustível|combustivel|pilha|pilhas|bateria|baterias|estacionamento|uber|pedágio|pedagio|do trabalho|no trabalho)\b').hasMatch(s);
     if (doTrabalho) {
-      return Comando(Tipo.gastoTrabalho, {'desc': desc, 'valor': v, 'data': data ?? hoje()});
+      return Comando(Tipo.gastoTrabalho, {'desc': desc, 'valor': v, 'data': data ?? iso(now)});
     }
     return Comando(Tipo.gastoPessoal,
-        {'desc': desc, 'cat': _categoria(s), 'valor': v, 'data': data ?? hoje()});
+        {'desc': desc, 'cat': _categoria(s), 'valor': v, 'data': data ?? iso(now)});
   }
 
   if (ehRecebi) {
@@ -81,7 +81,7 @@ Comando entender(String frase, {DateTime? agora, bool preferirTarefa = false}) {
     final desc = _r(r'\bpix\b').hasMatch(s)
         ? 'Pix${m != null ? ' de ${maiuscula(m[1]!.trim())}' : ''}'
         : maiuscula(m?[1]?.trim() ?? 'Recebimento');
-    return Comando(Tipo.recebimento, {'desc': desc, 'valor': v, 'data': data ?? hoje()});
+    return Comando(Tipo.recebimento, {'desc': desc, 'valor': v, 'data': data ?? iso(now)});
   }
 
   if (ehTrabalho) {
@@ -106,7 +106,7 @@ Comando entender(String frase, {DateTime? agora, bool preferirTarefa = false}) {
       'titulo': titulo,
       'local': local != null ? maiuscula(local[1]!.trim()) : '',
       'endereco': '',
-      'data': dataIni ?? hoje(),
+      'data': dataIni ?? iso(now),
       'dataFim': dataFim ?? '',
       'inicio': horas.isNotEmpty ? horas[0] : '',
       'fim': horas.length > 1 ? horas[1] : '',
@@ -121,13 +121,13 @@ Comando entender(String frase, {DateTime? agora, bool preferirTarefa = false}) {
     return Comando(Tipo.tarefa, {
       'titulo': horas.isNotEmpty ? '$titulo ${prazo ? 'até' : 'às'} ${horas.last}' : titulo,
       'feita': false,
-      'semana': iso(segunda(dataDe(data ?? hoje()))),
-      'data': data ?? hoje(),
+      'semana': iso(segunda(dataDe(data ?? iso(now)))),
+      'data': data ?? iso(now),
       'hora': horas.isNotEmpty ? horas.last : '',
     });
   }
   return Comando(Tipo.compromisso,
-      {'titulo': titulo, 'data': data ?? hoje(), 'hora': horas.isNotEmpty ? horas[0] : ''});
+      {'titulo': titulo, 'data': data ?? iso(now), 'hora': horas.isNotEmpty ? horas[0] : ''});
 }
 
 String? _data(String s, DateTime now) {

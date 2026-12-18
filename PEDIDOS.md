@@ -9,3 +9,13 @@
    - Marcado: aparecem os freelancers cadastrados (ex.: Ricardo, Cauã, Renato); seleciona um ou mais, cada um com seu valor.
    - Ao **Salvar**: abre o WhatsApp de cada selecionado com o resumo pronto (um por vez; ele aperta Enviar em cada).
      Obs.: WhatsApp normal/Business app não deixa mandar sozinho — precisa apertar Enviar.
+
+## Trabalho (anotado em 18/12 — esperando o "pode")
+5. Campos **Data de entrega** e **Horário de entrega** no trabalho.
+   - Cria sozinha uma tarefa "Entregar: {trabalho} até {hora}" no dia da entrega.
+   - Só em Tarefas (não aparece na Agenda do mês).
+   - Mudou a data no trabalho → a tarefa muda junto; apagou o trabalho → a tarefa sai.
+6. Campo **Endereço**: pode colar o link do Google Maps ou escrever o nome/endereço.
+   - Botão no endereço que abre o **Waze** já com o destino.
+   - O campo aceita: link do Waze, link do Google Maps ou endereço escrito.
+   - No resumo do WhatsApp para o freelancer: vão os **dois links** (Waze e Google Maps), a pessoa toca e cai na rota.
