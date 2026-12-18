@@ -133,19 +133,78 @@ class TelaCartao extends StatelessWidget {
           const SizedBox(height: 8),
           const Vazio('Cadastre seu cartão: nome, limite, dia de fechamento e de vencimento.'),
         ],
-        for (final c in cartoes) _Cartao(c, mes),
+        for (final c in cartoes) _Cartao(c, mes, key: ValueKey(c.id)),
       ],
     );
   }
 }
 
-class _Cartao extends StatelessWidget {
+class _Cartao extends StatefulWidget {
   final Item c;
   final String mes;
-  const _Cartao(this.c, this.mes);
+  const _Cartao(this.c, this.mes, {super.key});
+  @override
+  State<_Cartao> createState() => _CartaoState();
+}
+
+class _CartaoState extends State<_Cartao> {
+  Item get c => widget.c;
+  String get mes => widget.mes;
+
+  /// Compras marcadas para apagar, como no WhatsApp. null = não está selecionando.
+  Set<String>? _marcadas;
+
+  void _marcar(String id) => setState(() {
+    final m = _marcadas ??= {};
+    if (!m.remove(id)) m.add(id);
+  });
+
+  /// Barra que aparece enquanto seleciona: quantas, marcar todas, cancelar e apagar.
+  Widget _barraSelecao(Set<String> marcadas, Set<String> daFatura, Set<String> todas) => Container(
+    margin: const EdgeInsets.only(bottom: 6),
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+    decoration: BoxDecoration(color: Cores.lateral, borderRadius: BorderRadius.circular(14)),
+    child: Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      runSpacing: 6,
+      children: [
+        Text(
+          marcadas.length == 1 ? '1 marcada' : '${marcadas.length} marcadas',
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        TextButton(
+          onPressed: daFatura.isEmpty ? null : () => setState(() => _marcadas = {...daFatura}),
+          child: const Text('Só desta fatura'),
+        ),
+        TextButton(
+          onPressed: () => setState(() => _marcadas = {...todas}),
+          child: Text('Selecionar todas (${todas.length})'),
+        ),
+        TextButton(
+          onPressed: () => setState(() => _marcadas = null),
+          child: const Text('Cancelar', style: TextStyle(color: Cores.texto)),
+        ),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(backgroundColor: Cores.vermelho),
+          onPressed: marcadas.isEmpty
+              ? null
+              : () async {
+                  final apagou = await _apagarCompras(context, c, marcadas.toList());
+                  if (apagou && mounted) setState(() => _marcadas = null);
+                },
+          icon: const Icon(Icons.delete_outline_rounded, size: 18),
+          label: const Text('Apagar'),
+        ),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
+    final todas = comprasDoCartao(c, Dados.i.doTipo(Tipo.compraCartao)).map((e) => e.id).toSet();
+    final selecionando = _marcadas != null && todas.isNotEmpty;
+    final marcadas = (_marcadas ?? const <String>{}).intersection(todas);
     final itens = itensDaFatura(c, mes)..sort((a, b) => a.$1.compareTo(b.$1));
     final total = itens.fold<double>(0, (s, e) => s + e.$2);
     final pago = pagamentoFatura(c, mes);
@@ -275,20 +334,36 @@ class _Cartao extends StatelessWidget {
               padding: EdgeInsets.symmetric(vertical: 10),
               child: Text('Nada nesta fatura.', style: TextStyle(color: Cores.apagado)),
             ),
+          if (selecionando)
+            _barraSelecao(marcadas, {
+              for (final e in itens)
+                if (e.$4.tipo == Tipo.compraCartao) e.$4.id,
+            }, todas),
           for (final (titulo, valor, detalhe, item) in itens)
             InkWell(
               borderRadius: BorderRadius.circular(10),
-              onTap: () =>
-                  item.tipo == Tipo.compraCartao ? editarCompra(context, item) : editarAssinatura(context, item),
+              // Segurar em uma compra começa a seleção; depois é só tocar nas outras.
+              onLongPress: item.tipo == Tipo.compraCartao ? () => _marcar(item.id) : null,
+              onTap: selecionando
+                  ? (item.tipo == Tipo.compraCartao ? () => _marcar(item.id) : null)
+                  : () =>
+                        item.tipo == Tipo.compraCartao ? editarCompra(context, item) : editarAssinatura(context, item),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
                 child: Row(
                   children: [
-                    Icon(
-                      item.tipo == Tipo.assinatura ? Icons.autorenew_rounded : Icons.shopping_bag_outlined,
-                      size: 18,
-                      color: Cores.apagado,
-                    ),
+                    if (selecionando && item.tipo == Tipo.compraCartao)
+                      Icon(
+                        marcadas.contains(item.id) ? Icons.check_box_rounded : Icons.check_box_outline_blank_rounded,
+                        size: 20,
+                        color: marcadas.contains(item.id) ? Cores.destaque : Cores.apagado,
+                      )
+                    else
+                      Icon(
+                        item.tipo == Tipo.assinatura ? Icons.autorenew_rounded : Icons.shopping_bag_outlined,
+                        size: 18,
+                        color: Cores.apagado,
+                      ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(
@@ -304,9 +379,55 @@ class _Cartao extends StatelessWidget {
                 ),
               ),
             ),
+          if (todas.isNotEmpty && !selecionando)
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: () => setState(() => _marcadas = {}),
+                style: TextButton.styleFrom(foregroundColor: Cores.vermelho),
+                icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+                label: const Text('Apagar compras'),
+              ),
+            ),
         ],
       ),
     );
+  }
+}
+
+/// Só as compras lançadas neste cartão (assinaturas e pagamentos ficam de fora).
+List<Item> comprasDoCartao(Item cartao, Iterable<Item> itens) =>
+    itens.where((e) => e.tipo == Tipo.compraCartao && e.txt('cartao') == cartao.id).toList();
+
+/// Confirma e apaga as compras marcadas. Devolve true se apagou.
+Future<bool> _apagarCompras(BuildContext context, Item c, List<String> ids) async {
+  final quantas = ids.length == 1 ? '1 compra' : '${ids.length} compras';
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text('Apagar $quantas do ${c.titulo}?'),
+      content: const Text(
+        'Tem certeza? Depois não tem como reverter. Compra parcelada sai inteira, de todos os meses.\n\n'
+        'O cartão, as assinaturas e as faturas já pagas continuam.',
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: Cores.vermelho),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('Sim, apagar'),
+        ),
+      ],
+    ),
+  );
+  if (ok != true) return false;
+  try {
+    await Dados.i.apagarVarios(ids);
+    if (context.mounted) aviso(context, 'Pronto! Compras apagadas do ${c.titulo}.');
+    return true;
+  } catch (_) {
+    if (context.mounted) aviso(context, 'Não consegui apagar tudo. Confira a internet e tente de novo.');
+    return false;
   }
 }
 

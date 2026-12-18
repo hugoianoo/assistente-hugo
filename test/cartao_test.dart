@@ -36,4 +36,15 @@ void main() {
     expect(faturaDaData(nu, DateTime.parse(l[1].$2['data'])), '2026-12');
     expect(l[2].$2['valor'], -68.26);
   });
+
+  test('apagar compras pega só as compras deste cartão', () {
+    final itens = [
+      Item('a', {'t': Tipo.compraCartao, 'cartao': 'nu'}),
+      Item('b', {'t': Tipo.compraCartao, 'cartao': 'it'}),
+      Item('s', {'t': Tipo.assinatura, 'cartao': 'nu'}),
+      Item('fatura_nu_2026-12', {'t': Tipo.gastoPessoal, 'cartao': 'nu'}),
+      Item('nu', {'t': Tipo.cartao}),
+    ];
+    expect(comprasDoCartao(c, itens).map((e) => e.id), ['a']);
+  });
 }

@@ -118,6 +118,21 @@ class Dados extends ChangeNotifier {
     return antigo;
   }
 
+  /// Apaga vários de uma vez (em lotes; o limite do Firestore é 500 por lote).
+  Future<void> apagarVarios(List<String> ids) async {
+    final c = _col;
+    ids.forEach(_itens.remove);
+    notifyListeners();
+    if (c == null) return;
+    for (var i = 0; i < ids.length; i += 400) {
+      final lote = FirebaseFirestore.instance.batch();
+      for (final id in ids.skip(i).take(400)) {
+        lote.delete(c.doc(id));
+      }
+      await lote.commit();
+    }
+  }
+
   // ---------- contas ----------
   ResumoTrabalho trabalhoDoMes(String mes) {
     final js = doTipo(Tipo.trabalho).where((j) => j.data.startsWith(mes)).toList()..sort(porData);
