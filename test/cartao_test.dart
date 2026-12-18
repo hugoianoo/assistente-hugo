@@ -91,4 +91,24 @@ void main() {
     });
     expect(limiteUsado(nu), closeTo(1230, 0.01));
   });
+
+  test('limite usado: não conta parcelas de faturas de antes do cadastro', () async {
+    final h = DateTime.now();
+    final nu = Item('velho', {
+      't': Tipo.cartao,
+      'titulo': 'Nu',
+      'fecha': 25,
+      'vence': 1,
+      'criado': h.millisecondsSinceEpoch,
+    });
+    final atual = faturaDaData(nu, DateTime(h.year, h.month, h.day));
+    // Parcela 3/10 na fatura atual: 2 já foram pagas fora do app, faltam 8.
+    for (final (id, d) in lerCompras('Fatura $atual\n01/01/2026; TV; 100,00; 3/10', nu)) {
+      try {
+        await Dados.i.salvar(id, d);
+      } catch (_) {}
+    }
+    expect(totalFatura(nu, atual), closeTo(100, 0.01));
+    expect(limiteUsado(nu), closeTo(800, 0.01));
+  });
 }

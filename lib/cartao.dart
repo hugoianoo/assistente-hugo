@@ -94,13 +94,19 @@ Item? pagamentoFatura(Item cartao, String mes) => Dados.i.pegar('fatura_${cartao
 
 /// Limite usado: tudo das faturas ainda não pagas (da fatura aberta em diante).
 /// Parcelas futuras de compras contam; assinatura só conta depois de cobrada.
+/// Fatura que venceu antes de o cartão ser cadastrado aqui não conta: ela já
+/// foi resolvida fora do app (uma compra 10/18 traz parcelas antigas junto).
 double limiteUsado(Item cartao) {
   final hojeD = dataDe(hoje());
   final atual = faturaDaData(cartao, hojeD);
+  final criado = numero(cartao.d['criado']).toInt();
+  final c = criado > 0 ? DateTime.fromMillisecondsSinceEpoch(criado) : hojeD;
+  final cadastro = DateTime(c.year, c.month, c.day);
   var usado = 0.0;
   for (var k = -2; k <= 48; k++) {
     final m = _somarMes(atual, k);
     if (pagamentoFatura(cartao, m) != null) continue;
+    if (vencimentoFatura(cartao, m).isBefore(cadastro)) continue;
     usado += itensDaFatura(cartao, m, assinaturasAte: hojeD).fold<double>(0, (s, e) => s + e.$2);
   }
   return usado;
