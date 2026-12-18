@@ -262,7 +262,51 @@ class _EtiquetaTrabalho extends StatelessWidget {
   );
 }
 
-// ======================= 2. Tarefas da semana =======================
+// ======================= 2. Tarefas =======================
+
+/// O dia da tarefa na lista: o da entrega ou, sem data, o dia em que foi adicionada.
+/// (Uma sem data que foi posta numa semana mais para frente vale a partir dela.)
+String diaDaTarefa(Item t) {
+  if (t.data.isNotEmpty) return t.data;
+  final ms = numero(t.d['criado']).toInt();
+  final criada = ms > 0 ? iso(DateTime.fromMillisecondsSinceEpoch(ms)) : '';
+  final semana = t.txt('semana');
+  if (semana.compareTo(criada) > 0) return semana;
+  return criada.isNotEmpty ? criada : hoje();
+}
+
+/// Todas as tarefas numa lista só, na ordem dos dias, separadas por semana.
+/// A feita fica no lugar dela (riscada). As feitas de semanas que já passaram
+/// vêm à parte, para a lista não começar com tarefa velha resolvida.
+({List<List<Item>> semanas, List<Item> antigasFeitas}) listaDeTarefas(Iterable<Item> tarefas, {DateTime? agora}) {
+  final estaSemana = iso(segunda(agora ?? DateTime.now()));
+  final dias = {for (final t in tarefas) t.id: diaDaTarefa(t)};
+  int ordem(Item a, Item b) {
+    var c = dias[a.id]!.compareTo(dias[b.id]!);
+    if (c == 0) c = (a.hora.isEmpty ? '99' : a.hora).compareTo(b.hora.isEmpty ? '99' : b.hora);
+    return c != 0 ? c : numero(a.d['criado']).compareTo(numero(b.d['criado']));
+  }
+
+  final antigas = <Item>[];
+  final porSemana = <String, List<Item>>{};
+  for (final t in tarefas.toList()..sort(ordem)) {
+    final s = iso(segunda(dataDe(dias[t.id]!)));
+    if (t.feita && s.compareTo(estaSemana) < 0) {
+      antigas.add(t);
+    } else {
+      (porSemana[s] ??= []).add(t);
+    }
+  }
+  return (semanas: porSemana.values.toList(), antigasFeitas: antigas);
+}
+
+/// "sex 18/12 · 19:00", ou vazio se a tarefa não tem data.
+String quandoDaTarefa(Item t) {
+  if (t.data.isEmpty) return t.hora;
+  final dia = '${diasCurtos[dataDe(t.data).weekday - 1]} ${diaMes(t.data)}';
+  return t.hora.isEmpty ? dia : '$dia · ${t.hora}';
+}
+
 class TelaTarefas extends StatefulWidget {
   const TelaTarefas({super.key});
   @override
@@ -272,6 +316,7 @@ class TelaTarefas extends StatefulWidget {
 class _TelaTarefasState extends State<TelaTarefas> {
   final _c = TextEditingController();
   final _foco = FocusNode();
+  bool _verAntigas = false;
 
   @override
   void dispose() {
@@ -287,7 +332,7 @@ class _TelaTarefasState extends State<TelaTarefas> {
       't': Tipo.tarefa,
       'titulo': t,
       'feita': false,
-      'semana': iso(nav.semana),
+      'semana': iso(segunda(DateTime.now())),
       'criado': DateTime.now().millisecondsSinceEpoch,
     });
     _c.clear();
@@ -296,20 +341,12 @@ class _TelaTarefasState extends State<TelaTarefas> {
 
   @override
   Widget build(BuildContext context) {
-    final w = iso(nav.semana);
-    final ts = Dados.i.doTipo(Tipo.tarefa).where((t) => (t.txt('semana').isEmpty ? w : t.txt('semana')) == w).toList()
-      ..sort((a, b) {
-        final f = (a.feita ? 1 : 0) - (b.feita ? 1 : 0);
-        return f != 0 ? f : numero(a.d['criado']).compareTo(numero(b.d['criado']));
-      });
-    final feitas = ts.where((t) => t.feita).length;
+    final lista = listaDeTarefas(Dados.i.doTipo(Tipo.tarefa));
+    final antigas = lista.antigasFeitas;
     return ListView(
       padding: _pad(context),
       children: [
-        Cabecalho(
-          'Tarefas da semana',
-          acoes: [Paginador(rotuloSemana(nav.semana), () => nav.mudarSemana(-1), () => nav.mudarSemana(1))],
-        ),
+        const Cabecalho('Tarefas'),
         Row(
           children: [
             Expanded(
@@ -330,37 +367,51 @@ class _TelaTarefasState extends State<TelaTarefas> {
               onPressed: () {
                 final t = _c.text.trim();
                 _c.clear();
-                editar(context, Tipo.tarefa, iniciais: {'titulo': t, 'semana': iso(nav.semana)});
+                editar(context, Tipo.tarefa, iniciais: {'titulo': t});
               },
             ),
           ],
         ),
         const SizedBox(height: 12),
-        if (ts.isEmpty) const Vazio('Nenhuma tarefa nesta semana.'),
-        for (final t in ts)
-          Linha(
-            esquerda: SizedBox(
-              width: 28,
-              child: Checkbox(value: t.feita, onChanged: (v) => Dados.i.salvar(t.id, {...t.d, 'feita': v ?? false})),
-            ),
-            titulo: t.titulo,
-            riscado: t.feita,
-            sub: t.txt('hora').isEmpty
-                ? null
-                : '⏰ ${diasCurtos[dataDe(t.data).weekday - 1]} ${dataDe(t.data).day} · ${t.txt('hora')}',
-            onTap: () => editar(context, Tipo.tarefa, id: t.id),
-            direita: IconButton(
-              tooltip: 'Apagar',
-              icon: const Icon(Icons.close, color: Cores.apagado, size: 20),
-              onPressed: () => apagarComDesfazer(context, t.id),
+        if (antigas.isNotEmpty)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () => setState(() => _verAntigas = !_verAntigas),
+              child: Text(
+                _verAntigas ? 'Esconder feitas antigas' : 'Ver feitas de semanas passadas (${antigas.length})',
+                style: const TextStyle(color: Cores.apagado, fontSize: 13),
+              ),
             ),
           ),
-        if (ts.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Text('$feitas de ${ts.length} feitas', style: const TextStyle(color: Cores.apagado)),
-          ),
+        if (_verAntigas && antigas.isNotEmpty) ...[for (final t in antigas) _linha(t), const SizedBox(height: 24)],
+        if (lista.semanas.isEmpty) const Vazio('Nenhuma tarefa.'),
+        // Uma lista só: entre uma semana e outra, apenas um espaço maior.
+        for (final (i, semana) in lista.semanas.indexed) ...[
+          if (i > 0) const SizedBox(height: 24),
+          for (final t in semana) _linha(t),
+        ],
       ],
+    );
+  }
+
+  Widget _linha(Item t) {
+    final quando = quandoDaTarefa(t);
+    return Linha(
+      key: ValueKey(t.id),
+      esquerda: SizedBox(
+        width: 28,
+        child: Checkbox(value: t.feita, onChanged: (v) => Dados.i.salvar(t.id, {...t.d, 'feita': v ?? false})),
+      ),
+      titulo: t.titulo,
+      riscado: t.feita,
+      sub: quando.isEmpty ? null : '${t.hora.isEmpty ? '' : '⏰ '}$quando',
+      onTap: () => editar(context, Tipo.tarefa, id: t.id),
+      direita: IconButton(
+        tooltip: 'Apagar',
+        icon: const Icon(Icons.close, color: Cores.apagado, size: 20),
+        onPressed: () => apagarComDesfazer(context, t.id),
+      ),
     );
   }
 }

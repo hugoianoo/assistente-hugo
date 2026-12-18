@@ -105,7 +105,7 @@ class AssistenteApp extends StatelessWidget {
 /// Itens do menu: (chave, nome no menu lateral, nome curto no celular, ícone).
 const _menu = [
   ('agenda', 'Agenda do mês', 'Agenda', Icons.calendar_month_rounded),
-  ('tarefas', 'Tarefas da semana', 'Tarefas', Icons.task_alt_rounded),
+  ('tarefas', 'Tarefas', 'Tarefas', Icons.task_alt_rounded),
   ('trabalho', 'Agenda de trabalho', 'Trabalho', Icons.photo_camera_rounded),
   ('financeiro', 'Financeiro do trabalho', 'Financeiro', Icons.insights_rounded),
   ('gastos', 'Meus gastos', 'Gastos', Icons.account_balance_wallet_rounded),

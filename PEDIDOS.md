@@ -26,3 +26,12 @@
    - Em cada uma escolher: manter a que já existe, manter a nova, ou manter as duas.
    - Nada é apagado sem ele escolher.
    - Parecida com uma **assinatura**: sempre fica a da assinatura (já vem marcado). Se o app errou e não é assinatura, ele marca "manter as duas". A assinatura nunca é apagada por aqui.
+
+## 8. Tarefas numa lista só (feito no Mac em 18/12; falta publicar)
+- Tirar as setinhas de semana; todas as tarefas numa lista única.
+- Tarefa não feita nunca some nem fica presa numa semana antiga.
+- Sugestão (a confirmar): com data primeiro, por ordem de data; feitas no fim, recolhidas; widget igual.
+- Motivo (dele): ver também as da semana que vem, para adiantar o que der. Nome da aba: "Tarefas".
+- Entre uma semana e outra, só um espaço maior (sem título nem setinhas). Dentro da semana: com data primeiro, depois as sem data.
+- CORREÇÃO dele: tarefa feita NÃO vai para o fim nem fica escondida. Fica riscada no lugar, na ordem dos dias. (Vale sobre a sugestão acima; sem "Ver feitas".)
+- Ordem final (dele): com data de entrega → fica no dia da entrega. Sem data → vale o dia em que foi adicionada ("como se fosse uma data de agora"), não o fim da semana.

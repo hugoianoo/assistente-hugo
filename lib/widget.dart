@@ -14,7 +14,7 @@ import 'formularios.dart';
 import 'atualizador.dart';
 import 'main.dart' show BarraComando;
 import 'tema.dart';
-import 'telas.dart' show itensDoDia, abrirItem;
+import 'telas.dart' show abrirItem, itensDoDia, listaDeTarefas, quandoDaTarefa;
 
 /// Janela pequena do widget (Mac e Windows): fica no canto da tela,
 /// abre sozinha ao ligar o computador e mostra o dia sem abrir o app inteiro.
@@ -285,25 +285,14 @@ class _Aba extends StatelessWidget {
   );
 }
 
-/// Aba "Hoje": primeiro as tarefas do dia, depois a agenda (pessoal e trabalhos).
+/// Aba "Hoje": primeiro as tarefas (todas, por dia), depois a agenda (pessoal e trabalhos).
 class _Hoje extends StatelessWidget {
   final bool pequeno;
   const _Hoje({required this.pequeno});
 
   @override
   Widget build(BuildContext context) {
-    final h = hoje();
-    final semana = iso(segunda(DateTime.now()));
-    final tarefas =
-        Dados.i.doTipo(Tipo.tarefa).where((t) {
-          if (t.feita && t.data != h) return false;
-          if (t.data.isNotEmpty) return t.data == h;
-          return (t.txt('semana').isEmpty ? semana : t.txt('semana')) == semana;
-        }).toList()..sort((a, b) {
-          final f = (a.feita ? 1 : 0) - (b.feita ? 1 : 0);
-          if (f != 0) return f;
-          return (a.hora.isEmpty ? '99' : a.hora).compareTo(b.hora.isEmpty ? '99' : b.hora);
-        });
+    final semanas = listaDeTarefas(Dados.i.doTipo(Tipo.tarefa)).semanas;
 
     // agenda dos próximos 7 dias
     final hojeD = DateTime.now();
@@ -318,25 +307,29 @@ class _Hoje extends StatelessWidget {
     return ListView(
       padding: EdgeInsets.zero,
       children: [
-        _Titulo('Tarefas de hoje', pequeno),
-        if (tarefas.isEmpty) _Nada('Nenhuma tarefa para hoje.', fonte),
-        for (final t in tarefas)
-          _Linha(
-            esquerda: SizedBox(
-              width: 22,
-              height: 22,
-              child: Checkbox(
-                value: t.feita,
-                visualDensity: VisualDensity.compact,
-                onChanged: (v) => Dados.i.salvar(t.id, {...t.d, 'feita': v ?? false}),
+        _Titulo('Tarefas', pequeno),
+        if (semanas.isEmpty) _Nada('Nenhuma tarefa.', fonte),
+        // A mesma lista do app: um espaço maior entre uma semana e outra.
+        for (final (i, tarefas) in semanas.indexed) ...[
+          if (i > 0) SizedBox(height: pequeno ? 10 : 16),
+          for (final t in tarefas)
+            _Linha(
+              esquerda: SizedBox(
+                width: 22,
+                height: 22,
+                child: Checkbox(
+                  value: t.feita,
+                  visualDensity: VisualDensity.compact,
+                  onChanged: (v) => Dados.i.salvar(t.id, {...t.d, 'feita': v ?? false}),
+                ),
               ),
+              texto: t.titulo,
+              detalhe: quandoDaTarefa(t).isEmpty ? null : quandoDaTarefa(t),
+              riscado: t.feita,
+              fonte: fonte,
+              onTap: () => editar(context, Tipo.tarefa, id: t.id),
             ),
-            texto: t.titulo,
-            detalhe: t.hora.isNotEmpty ? t.hora : null,
-            riscado: t.feita,
-            fonte: fonte,
-            onTap: () => editar(context, Tipo.tarefa, id: t.id),
-          ),
+        ],
         SizedBox(height: pequeno ? 8 : 14),
         _Titulo('Agenda e trabalhos', pequeno),
         if (dias.isEmpty) _Nada('Nada marcado nos próximos 7 dias.', fonte),
