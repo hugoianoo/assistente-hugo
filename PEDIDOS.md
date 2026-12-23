@@ -35,3 +35,13 @@
 - Entre uma semana e outra, só um espaço maior (sem título nem setinhas). Dentro da semana: com data primeiro, depois as sem data.
 - CORREÇÃO dele: tarefa feita NÃO vai para o fim nem fica escondida. Fica riscada no lugar, na ordem dos dias. (Vale sobre a sugestão acima; sem "Ver feitas".)
 - Ordem final (dele): com data de entrega → fica no dia da entrega. Sem data → vale o dia em que foi adicionada ("como se fosse uma data de agora"), não o fim da semana.
+
+## 9. Comando de voz (feito no Mac em 23/12; falta testar com a voz e publicar)
+- "Adicionar trabalho ..." está pondo o nome "Trabalho". O nome tem que ser o que ele falou (sem data, hora, local e valores).
+- Se falar só "adicionar trabalho", abrir com o nome vazio para preencher.
+- Sugestões minhas: avisar quando o microfone falhar; não cortar a frase numa pausa curta.
+- Comandos fixos no começo da frase (pedido dele): "adicionar ..." trabalho / no financeiro / assinatura / cartão de crédito / mercado / lista de desejos. O comando decide a aba; o resto da frase preenche os campos (nome, valor, data).
+- Sugestão: aceitar também tarefa, agenda, meus gastos e gasto recorrente. Dúvida: "financeiro" = gasto do trabalho?
+- "Financeiro" = financeiro do trabalho (confirmado).
+- Depois do comando ele fala o NOME e em seguida os campos pelo nome que aparece no formulário, em qualquer ordem. Ex.: "adicionar trabalho aniversário da Júlia, local Âmbar, data dia 25 de dezembro, horário de início 19, horário de término 23, data de entrega dia 30, quanto cobrei 800". Cada campo vai até o próximo nome de campo.
+- A escuta não pode cortar nas pausas entre um campo e outro (frase longa).

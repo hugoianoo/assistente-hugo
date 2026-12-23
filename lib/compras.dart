@@ -617,6 +617,67 @@ class EscolhaCategoria extends StatelessWidget {
   );
 }
 
+/// Editar um desejo, ou criar um novo ([it] null) com os campos de [ini].
+Future<void> editarDesejo(BuildContext context, Item? it, [Map<String, dynamic>? ini]) async {
+  final v0 = it ?? Item('', ini ?? const {});
+  final nome = TextEditingController(text: v0.titulo);
+  final valor = TextEditingController(
+    text: v0.valor('valor') > 0 ? v0.valor('valor').toStringAsFixed(2).replaceAll('.', ',') : '',
+  );
+  var cat = categoriasDesejo.contains(v0.txt('cat')) ? v0.txt('cat') : 'Outros';
+  final r = await showDialog<String>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(it == null ? 'Novo desejo' : 'Editar desejo'),
+      content: StatefulBuilder(
+        builder: (ctx, mudar) => SizedBox(
+          width: 420,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextField(
+                controller: nome,
+                decoration: const InputDecoration(labelText: 'O que é'),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: valor,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: const InputDecoration(labelText: 'Valor aproximado', prefixText: 'R\$ '),
+              ),
+              const SizedBox(height: 14),
+              EscolhaCategoria(cat, (c) => mudar(() => cat = c)),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        if (it != null)
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, 'apagar'),
+            child: const Text('Apagar', style: TextStyle(color: Cores.vermelho)),
+          ),
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+        FilledButton(onPressed: () => Navigator.pop(ctx, 'salvar'), child: const Text('Salvar')),
+      ],
+    ),
+  );
+  if (!context.mounted) return;
+  if (r == 'apagar') {
+    await apagarComDesfazer(context, it!.id);
+  } else if (r == 'salvar' && nome.text.trim().isNotEmpty) {
+    await Dados.i.salvar(it?.id, {
+      if (it == null) 'criado': DateTime.now().millisecondsSinceEpoch,
+      ...?it?.d,
+      't': Tipo.desejo,
+      'titulo': maiuscula(nome.text.trim()),
+      'valor': numero(valor.text),
+      'cat': cat,
+    });
+  }
+}
+
 class TelaDesejos extends StatefulWidget {
   const TelaDesejos({super.key});
   @override
@@ -697,57 +758,6 @@ class _TelaDesejosState extends State<TelaDesejos> {
     aviso(context, '${it.titulo}: ${reais(v)} foi para Meus gastos.');
   }
 
-  Future<void> _editar(Item it) async {
-    final nome = TextEditingController(text: it.titulo);
-    final valor = TextEditingController(
-      text: it.valor('valor') > 0 ? it.valor('valor').toStringAsFixed(2).replaceAll('.', ',') : '',
-    );
-    var cat = categoriasDesejo.contains(it.txt('cat')) ? it.txt('cat') : 'Outros';
-    final r = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Editar desejo'),
-        content: StatefulBuilder(
-          builder: (ctx, mudar) => SizedBox(
-            width: 420,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                TextField(
-                  controller: nome,
-                  decoration: const InputDecoration(labelText: 'O que é'),
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: valor,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  decoration: const InputDecoration(labelText: 'Valor aproximado', prefixText: 'R\$ '),
-                ),
-                const SizedBox(height: 14),
-                EscolhaCategoria(cat, (c) => mudar(() => cat = c)),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, 'apagar'),
-            child: const Text('Apagar', style: TextStyle(color: Cores.vermelho)),
-          ),
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, 'salvar'), child: const Text('Salvar')),
-        ],
-      ),
-    );
-    if (!mounted) return;
-    if (r == 'apagar') {
-      await apagarComDesfazer(context, it.id);
-    } else if (r == 'salvar' && nome.text.trim().isNotEmpty) {
-      Dados.i.salvar(it.id, {...it.d, 'titulo': nome.text.trim(), 'valor': numero(valor.text), 'cat': cat});
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final itens = Dados.i.doTipo(Tipo.desejo)..sort((a, b) => numero(a.d['criado']).compareTo(numero(b.d['criado'])));
@@ -807,7 +817,7 @@ class _TelaDesejosState extends State<TelaDesejos> {
             for (final it in porCat[c]!)
               Linha(
                 titulo: it.titulo,
-                onTap: () => _editar(it),
+                onTap: () => editarDesejo(context, it),
                 direita: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [

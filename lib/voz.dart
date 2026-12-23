@@ -255,3 +255,9 @@ String _limparTitulo(String s) {
 /// "amanhã", "às", "sábado" etc. como palavras inteiras.
 const _limite = r'(?:(?<![\p{L}\d])(?=[\p{L}\d])|(?<=[\p{L}\d])(?![\p{L}\d]))';
 RegExp _r(String p) => RegExp(p.replaceAll(r'\b', _limite), unicode: true);
+
+// Usados também pelos comandos fixos (comandos.dart).
+RegExp rx(String p) => RegExp(p.replaceAll(r'\b', _limite), unicode: true, caseSensitive: false);
+String? lerData(String s, DateTime agora) => _data(s.toLowerCase(), agora);
+List<String> lerHoras(String s) => _horas(s.toLowerCase());
+String categoriaDoGasto(String s) => _categoria(s.toLowerCase());

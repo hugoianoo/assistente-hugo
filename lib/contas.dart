@@ -213,12 +213,14 @@ Future<void> _paguei(BuildContext context, Item c, String mes) async {
 }
 
 /// Cadastrar ou editar uma conta recorrente.
-Future<void> editarConta(BuildContext context, [Item? c]) async {
-  final nome = TextEditingController(text: c?.titulo ?? '');
+/// [ini]: campos já preenchidos (vindos da voz) de um gasto novo.
+Future<void> editarConta(BuildContext context, [Item? c, Map<String, dynamic>? ini]) async {
+  final v0 = c ?? Item('', ini ?? const {});
+  final nome = TextEditingController(text: v0.titulo);
   final valor = TextEditingController(
-    text: c != null && c.valor('valor') > 0 ? c.valor('valor').toStringAsFixed(2).replaceAll('.', ',') : '',
+    text: v0.valor('valor') > 0 ? v0.valor('valor').toStringAsFixed(2).replaceAll('.', ',') : '',
   );
-  var dia = c != null ? diaDaConta(c) : 10;
+  var dia = c != null || v0.d['dia'] != null ? diaDaConta(v0) : 10;
   String? erro;
 
   final r = await showDialog<String>(

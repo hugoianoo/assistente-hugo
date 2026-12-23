@@ -16,8 +16,10 @@ import 'atualizador.dart';
 import 'comum.dart';
 import 'cartao.dart';
 import 'compras.dart';
+import 'comandos.dart';
 import 'contas.dart';
 import 'dados.dart';
+import 'escuta.dart';
 import 'lembretes.dart';
 import 'firebase_options.dart';
 import 'formularios.dart';
@@ -174,6 +176,11 @@ class _PrincipalState extends State<Principal> {
         Tipo.trabalho => 'trabalho',
         Tipo.gastoTrabalho => 'financeiro',
         Tipo.gastoPessoal || Tipo.recebimento => 'gastos',
+        Tipo.conta => 'recorrentes',
+        Tipo.assinatura => 'assinaturas',
+        Tipo.compraCartao => 'cartao',
+        Tipo.desejo => 'desejos',
+        Tipo.mercado => 'mercado',
         _ => _tela,
       },
     );
@@ -513,10 +520,13 @@ class BarraComando extends StatefulWidget {
 class _BarraComandoState extends State<BarraComando> {
   final _c = TextEditingController();
   final _fala = SpeechToText();
-  bool _vozPronta = false, _ouvindo = false;
+  bool _vozPronta = false;
+  bool get _ouvindo => _escuta?.ativa ?? false;
+  Escuta? _escuta;
 
   @override
   void dispose() {
+    _escuta?.cancelar();
     _c.dispose();
     _fala.stop();
     super.dispose();
@@ -525,7 +535,22 @@ class _BarraComandoState extends State<BarraComando> {
   Future<void> _executar() async {
     final t = _c.text.trim();
     if (t.isEmpty) return;
-    final mercado = pedidoDeMercado(t) ?? (widget.naTelaMercado?.call() == true ? t : null);
+    // "Adicionar" + nome da aba manda em qualquer tela.
+    final fixo = entenderComando(t, cartoes: {for (final c in Dados.i.doTipo(Tipo.cartao)) c.id: c.titulo});
+    if (fixo != null && fixo.tipo != Tipo.mercado) {
+      _c.clear();
+      await _abrirFixo(fixo);
+      return;
+    }
+    final mercado = fixo != null
+        ? fixo.campos['texto'] as String
+        : pedidoDeMercado(t) ?? (widget.naTelaMercado?.call() == true ? t : null);
+    if (mercado != null && mercado.isEmpty) {
+      _c.clear();
+      widget.aoMercado?.call();
+      aviso(context, 'Diga também os itens: "adicionar mercado arroz, feijão e leite".');
+      return;
+    }
     if (mercado != null) {
       _c.clear();
       adicionarAoMercado(mercado);
@@ -539,22 +564,41 @@ class _BarraComandoState extends State<BarraComando> {
     await editar(context, cmd.tipo, iniciais: cmd.campos);
   }
 
+  /// Abre o formulário da aba falada, já preenchido, para conferir e salvar.
+  Future<void> _abrirFixo(Comando cmd) async {
+    final c = cmd.campos;
+    widget.aoEntender(cmd.tipo, c);
+    switch (cmd.tipo) {
+      case Tipo.assinatura:
+        await editarAssinatura(context, null, {...c, 'cat': daLista(tiposAssinatura, c['cat'] as String?) ?? ''});
+      case Tipo.conta:
+        await editarConta(context, null, c);
+      case Tipo.compraCartao:
+        if (Dados.i.doTipo(Tipo.cartao).isEmpty) {
+          aviso(context, 'Cadastre primeiro o seu cartão na aba Cartão de crédito.');
+        } else {
+          await editarCompra(context, null, c);
+        }
+      case Tipo.desejo:
+        await editarDesejo(context, null, {...c, 'cat': daLista(categoriasDesejo, c['cat'] as String?) ?? ''});
+      default:
+        await editar(context, cmd.tipo, iniciais: c);
+    }
+  }
+
   Future<void> _microfone() async {
     if (_ouvindo) {
-      await _fala.stop();
+      await _escuta!.parar();
       return;
     }
     try {
       _vozPronta =
           _vozPronta ||
           await _fala.initialize(
-            onStatus: (s) {
-              final ouvindo = s == 'listening';
-              if (mounted) setState(() => _ouvindo = ouvindo);
+            onStatus: (st) {
+              if (st == 'notListening' || st == 'done') _escuta?.parou();
             },
-            onError: (_) {
-              if (mounted) setState(() => _ouvindo = false);
-            },
+            onError: (e) => _escuta?.erro(e.errorMsg),
           );
     } catch (_) {
       _vozPronta = false;
@@ -570,13 +614,39 @@ class _BarraComandoState extends State<BarraComando> {
       return;
     }
     _c.clear();
-    await _fala.listen(
-      listenOptions: SpeechListenOptions(localeId: 'pt_BR', partialResults: true, listenMode: ListenMode.dictation),
-      onResult: (r) {
-        setState(() => _c.text = r.recognizedWords);
-        if (r.finalResult) _executar();
+    final escuta = Escuta(
+      ligar: () async {
+        if (_fala.isListening) await _fala.stop();
+        await _fala.listen(
+          listenOptions: SpeechListenOptions(localeId: 'pt_BR', partialResults: true, listenMode: ListenMode.dictation),
+          onResult: (r) => _escuta?.resultado(r.recognizedWords, fim: r.finalResult),
+        );
+      },
+      desligar: _fala.stop,
+      aoMudar: (t) {
+        if (mounted) _c.text = t;
+      },
+      aoTerminar: (t, erro) {
+        if (!mounted) return;
+        setState(() {});
+        if (t.isNotEmpty) {
+          // Mesmo com erro no fim, aproveita o que já foi entendido.
+          _c.text = t;
+          _executar();
+        } else {
+          aviso(
+            context,
+            erro == null
+                ? 'Não ouvi nada. Toque no microfone e fale de novo.'
+                : erro.contains('network')
+                ? 'A voz precisa de internet. Confira a conexão e tente de novo.'
+                : 'O microfone falhou ($erro). Tente de novo ou escreva o comando.',
+          );
+        }
       },
     );
+    setState(() => _escuta = escuta);
+    await escuta.comecar();
   }
 
   @override
@@ -600,7 +670,7 @@ class _BarraComandoState extends State<BarraComando> {
             decoration: InputDecoration(
               hintText: widget.compacta
                   ? 'Fale ou escreva…'
-                  : 'Fale ou escreva: coloque na agenda cortar o cabelo quarta às 10h',
+                  : 'Fale ou escreva: adicionar trabalho aniversário da Júlia, local…, data…',
               filled: false,
               border: InputBorder.none,
               enabledBorder: InputBorder.none,

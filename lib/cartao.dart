@@ -636,14 +636,16 @@ class EscolhaCartao extends StatelessWidget {
   }
 }
 
-Future<void> editarCompra(BuildContext context, [Item? c]) async {
+/// [ini]: campos já preenchidos (vindos da voz) de uma compra nova.
+Future<void> editarCompra(BuildContext context, [Item? c, Map<String, dynamic>? ini]) async {
   final cartoes = Dados.i.doTipo(Tipo.cartao);
   if (cartoes.isEmpty) return;
-  final nome = TextEditingController(text: c?.titulo ?? '');
-  final valor = TextEditingController(text: _dinheiro(c, 'valor'));
-  var parcelas = c != null ? parcelasDe(c) : 1;
-  var data = c?.data ?? hoje();
-  String? cartao = c?.txt('cartao') ?? cartoes.first.id;
+  final v0 = c ?? Item('', ini ?? const {});
+  final nome = TextEditingController(text: v0.titulo);
+  final valor = TextEditingController(text: _dinheiro(v0, 'valor'));
+  var parcelas = parcelasDe(v0);
+  var data = v0.data.isNotEmpty ? v0.data : hoje();
+  String? cartao = v0.txt('cartao').isNotEmpty ? v0.txt('cartao') : cartoes.first.id;
   String? erro;
   final r = await showDialog<String>(
     context: context,

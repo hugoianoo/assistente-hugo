@@ -297,15 +297,17 @@ Future<void> _detalhes(BuildContext context, Item s) async {
 }
 
 /// Formulário de assinatura (criar ou editar).
-Future<void> editarAssinatura(BuildContext context, [Item? s]) async {
-  final nome = TextEditingController(text: s?.titulo ?? '');
+/// [ini]: campos já preenchidos (vindos da voz) de uma assinatura nova.
+Future<void> editarAssinatura(BuildContext context, [Item? s, Map<String, dynamic>? ini]) async {
+  final v0 = s ?? Item('', ini ?? const {});
+  final nome = TextEditingController(text: v0.titulo);
   final valor = TextEditingController(
-    text: s != null && s.valor('valor') > 0 ? s.valor('valor').toStringAsFixed(2).replaceAll('.', ',') : '',
+    text: v0.valor('valor') > 0 ? v0.valor('valor').toStringAsFixed(2).replaceAll('.', ',') : '',
   );
-  var cat = s != null && tiposAssinatura.contains(s.txt('cat')) ? s.txt('cat') : 'Pessoal';
-  var anual = s != null && _anual(s);
-  var dia = s != null ? _dia(s) : DateTime.now().day;
-  var mes = s != null && s.d['mes'] != null ? _mes(s) : DateTime.now().month;
+  var cat = tiposAssinatura.contains(v0.txt('cat')) ? v0.txt('cat') : 'Pessoal';
+  var anual = _anual(v0);
+  var dia = s != null || v0.d['dia'] != null ? _dia(v0) : DateTime.now().day;
+  var mes = v0.d['mes'] != null ? _mes(v0) : DateTime.now().month;
   // Meio de pagamento: id do cartão, "dinheiro" ou "debito".
   final cartoes = Dados.i.doTipo(Tipo.cartao);
   var pagamento = s?.txt('cartao').isNotEmpty == true
