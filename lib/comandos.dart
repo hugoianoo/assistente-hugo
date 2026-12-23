@@ -135,7 +135,13 @@ String? _dia(String s, DateTime agora) {
 
 /// Horas faladas num campo: "19", "19 horas", "7 da noite", "das 19 às 23".
 List<String> _horasDe(String s) {
-  var t = _emNumero(s);
+  // "de 7 às 19", "das 7 às 19", "entre 7 e 19", "7 a 19", "7 até as 19".
+  final entre = rx(r'^\s*entre\b').hasMatch(s);
+  var t = _emNumero(s.replaceFirst(rx(r'^\s*(?:de|das|da|do|entre|a partir das?)\s+(?:as\s+)?'), ''));
+  t = t.replaceFirstMapped(
+    rx('^(\\d{1,2}(?::\\d{2}|h\\d{2}|\\s*h(?:oras?)?)?)\\s+(?:${entre ? 'e|' : ''}a|até)\\s+(?:as\\s+|às\\s+)?(?=\\d)'),
+    (m) => '${m[1]} às ',
+  );
   if (rx(r'^(?:à\s+)?meia[- ]noite').hasMatch(t)) return ['00:00'];
   t = t.replaceFirstMapped(RegExp(r'^((?:às|as)\s+)?(\d{1,2})\s+e\s+(\d{2})\b'), (m) => '${m[2]}:${m[3]}');
   if (RegExp(r'^\d').hasMatch(t)) t = 'às $t';

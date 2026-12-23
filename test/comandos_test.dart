@@ -143,4 +143,27 @@ void main() {
       expect(e(f), isNull, reason: f);
     }
   });
+
+  test('horário de início e término falados juntos', () {
+    for (final h in [
+      '7 às 19 horas',
+      'de 7 às 19 horas',
+      'das 7 às 19',
+      '07 horas da manhã até às 19 horas da noite',
+      '7 horas às 19 horas',
+      'de 7 a 19',
+      'entre 7 e 19 horas',
+      'das 7:00 às 19:00',
+      'das sete às 19 horas',
+    ]) {
+      confere('Adicionar trabalho EPP dia 13 de fevereiro horário $h valor cobrado 1.333,34 centavos', Tipo.trabalho, {
+        'titulo': 'EPP',
+        'data': '2027-02-13',
+        'inicio': '07:00',
+        'fim': '19:00',
+        'cobrado': 1333.34,
+      });
+    }
+    confere('adicionar trabalho EPP horário de início 7 e 30', Tipo.trabalho, {'inicio': '07:30', 'fim': ''});
+  });
 }
