@@ -15,50 +15,163 @@
 
         <TextView
             android:id="@+id/aba_tarefas"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_weight="50"
+            android:autoSizeMaxTextSize="13sp"
+            android:autoSizeMinTextSize="8sp"
+            android:autoSizeStepGranularity="0.5sp"
+            android:autoSizeTextType="uniform"
             android:gravity="center"
             android:maxLines="1"
-            android:paddingStart="11dp"
-            android:paddingEnd="11dp"
+            android:paddingStart="3dp"
+            android:paddingEnd="3dp"
             android:text="Tarefas"
             android:textColor="@color/widget_apagado"
-            android:textSize="14sp" />
+            android:textSize="13sp" />
+
         <TextView
             android:id="@+id/aba_trabalhos"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_weight="62"
+            android:autoSizeMaxTextSize="13sp"
+            android:autoSizeMinTextSize="8sp"
+            android:autoSizeStepGranularity="0.5sp"
+            android:autoSizeTextType="uniform"
             android:gravity="center"
             android:maxLines="1"
-            android:paddingStart="11dp"
-            android:paddingEnd="11dp"
+            android:paddingStart="3dp"
+            android:paddingEnd="3dp"
             android:text="Trabalhos"
             android:textColor="@color/widget_apagado"
-            android:textSize="14sp" />
+            android:textSize="13sp" />
+
         <TextView
             android:id="@+id/aba_notas"
-            android:layout_width="wrap_content"
-            android:layout_height="40dp"
+            android:layout_width="0dp"
+            android:layout_height="38dp"
+            android:layout_weight="42"
+            android:autoSizeMaxTextSize="13sp"
+            android:autoSizeMinTextSize="8sp"
+            android:autoSizeStepGranularity="0.5sp"
+            android:autoSizeTextType="uniform"
             android:gravity="center"
             android:maxLines="1"
-            android:paddingStart="11dp"
-            android:paddingEnd="11dp"
+            android:paddingStart="3dp"
+            android:paddingEnd="3dp"
             android:text="Notas"
             android:textColor="@color/widget_apagado"
-            android:textSize="14sp" />
+            android:textSize="13sp" />
 
-        <FrameLayout
+        <TextView
+            android:id="@+id/aba_mercado"
             android:layout_width="0dp"
-            android:layout_height="1dp"
-            android:layout_weight="1" />
+            android:layout_height="38dp"
+            android:layout_weight="55"
+            android:autoSizeMaxTextSize="13sp"
+            android:autoSizeMinTextSize="8sp"
+            android:autoSizeStepGranularity="0.5sp"
+            android:autoSizeTextType="uniform"
+            android:gravity="center"
+            android:maxLines="1"
+            android:paddingStart="3dp"
+            android:paddingEnd="3dp"
+            android:text="Mercado"
+            android:textColor="@color/widget_apagado"
+            android:textSize="13sp" />
+
+        <ImageView
+            android:id="@+id/falar"
+            android:layout_width="36dp"
+            android:layout_height="38dp"
+            android:contentDescription="Falar"
+            android:paddingStart="7dp"
+            android:paddingEnd="7dp"
+            android:src="@drawable/widget_microfone" />
 
         <ImageView
             android:id="@+id/novo"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="36dp"
+            android:layout_height="38dp"
             android:contentDescription="Adicionar"
-            android:padding="8dp"
+            android:paddingStart="7dp"
+            android:paddingEnd="7dp"
             android:src="@drawable/widget_mais" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/abas_notas"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:visibility="gone">
+
+        <ImageView
+            android:id="@+id/notas_antes"
+            android:layout_width="30dp"
+            android:layout_height="32dp"
+            android:contentDescription="Notas anteriores"
+            android:padding="5dp"
+            android:src="@drawable/widget_antes" />
+
+        <TextView
+            android:id="@+id/nota1"
+            android:layout_width="0dp"
+            android:layout_height="32dp"
+            android:layout_marginStart="2dp"
+            android:layout_marginEnd="2dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_nota"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:textColor="@color/widget_apagado"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/nota2"
+            android:layout_width="0dp"
+            android:layout_height="32dp"
+            android:layout_marginStart="2dp"
+            android:layout_marginEnd="2dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_nota"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:textColor="@color/widget_apagado"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/nota3"
+            android:layout_width="0dp"
+            android:layout_height="32dp"
+            android:layout_marginStart="2dp"
+            android:layout_marginEnd="2dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_nota"
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:textColor="@color/widget_apagado"
+            android:textSize="12sp" />
+
+        <ImageView
+            android:id="@+id/notas_depois"
+            android:layout_width="30dp"
+            android:layout_height="32dp"
+            android:contentDescription="Próximas notas"
+            android:padding="5dp"
+            android:src="@drawable/widget_depois" />
     </LinearLayout>
 
     <FrameLayout

@@ -20,6 +20,7 @@ import 'comandos.dart';
 import 'contas.dart';
 import 'dados.dart';
 import 'escuta.dart';
+import 'fala_widget.dart';
 import 'lembretes.dart';
 import 'firebase_options.dart';
 import 'formularios.dart';
@@ -179,7 +180,20 @@ class _PrincipalState extends State<Principal> {
       await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => TelaNotas(nota: nota)));
       return;
     }
-    setState(() => _tela = aba == 'trabalhos' ? 'trabalho' : 'tarefas');
+    setState(
+      () => _tela = switch (aba) {
+        'trabalhos' => 'trabalho',
+        'mercado' => 'mercado',
+        _ => 'tarefas',
+      },
+    );
+    if (aba == 'mercado') return;
+    // Falou no microfone do widget e faltou algo: abre preenchido para completar.
+    if (u.host == 'completar') {
+      final cmd = comandoDaAba(aba ?? '', u.queryParameters['texto'] ?? '');
+      if (cmd != null) await editar(context, cmd.tipo, iniciais: cmd.campos);
+      return;
+    }
     if (novo) {
       await editar(context, aba == 'trabalhos' ? Tipo.trabalho : Tipo.tarefa);
       return;

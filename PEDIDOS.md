@@ -52,3 +52,8 @@
 - Trabalhos: de hoje em diante, só trabalhos (compromissos da agenda pessoal ficaram de fora).
 - Notas abrem no app para escrever (o Android não deixa digitar dentro do widget).
 - Mudanças feitas em outro aparelho chegam em uns 30 minutos, ou na hora ao abrir o app.
+
+## 11. Ajustes no widget do Android (feito e publicado em 23/12; falta ele testar no celular)
+- Microfone do lado do "+": só adiciona o que é da aba aberta (tarefa, trabalho, nota, mercado), sem abrir o app.
+- Notas em abas, como no widget do Mac e do Windows (não em lista).
+- Mais uma aba: Mercado, do lado de Notas.

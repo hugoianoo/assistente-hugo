@@ -244,6 +244,12 @@ Comando? entenderComando(String frase, {DateTime? agora, Map<String, String> car
   }
 }
 
+/// O dia foi falado? (A data de entrega não conta.)
+bool falouDia(String frase) {
+  final s = frase.replaceAll(rx('(?:data|dia)\\s+(?:de|da|para)\\s+entrega\\s+(?:$_dataRe|\\d{1,2})'), ' ');
+  return rx(_dataRe).hasMatch(s) || rx(r'\bdata\s+(?:de\s+in[íi]cio\s+)?\d').hasMatch(s);
+}
+
 /// "Entrega dia 5" de um trabalho do dia 25 é no mês seguinte.
 String _depoisDe(String? dia, String inicio, String? falado) {
   if (dia == null) return '';

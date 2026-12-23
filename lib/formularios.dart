@@ -85,6 +85,18 @@ Future<void> editar(BuildContext context, String tipo, {String? id, Map<String, 
     return;
   }
   final d = {...?atual, ...?iniciais, ...r, 't': tipo};
+  completarItem(tipo, d);
+  final novoId = id ?? Dados.novoId();
+  await Dados.i.salvar(novoId, d);
+  if (tipo == Tipo.trabalho) await sincronizarEntrega(novoId);
+  if (!context.mounted) return;
+  final item = Dados.i.pegar(novoId);
+  if (item != null) await avisarChoque(context, item);
+  if (tipo == Tipo.trabalho && context.mounted) await mandarResumoFreelas(context, d);
+}
+
+/// Acerta o que depende dos outros campos: último dia, semana, criação.
+void completarItem(String tipo, Map<String, dynamic> d) {
   if (tipo == Tipo.trabalho || tipo == Tipo.compromisso) {
     final ini = (d['data'] ?? '').toString();
     var fimDia = (d['dataFim'] ?? '').toString();
@@ -103,13 +115,6 @@ Future<void> editar(BuildContext context, String tipo, {String? id, Map<String, 
     d['semana'] = dia.isNotEmpty ? iso(segunda(dataDe(dia))) : (d['semana'] ?? iso(segunda(DateTime.now())));
     d['criado'] ??= DateTime.now().millisecondsSinceEpoch;
   }
-  final novoId = id ?? Dados.novoId();
-  await Dados.i.salvar(novoId, d);
-  if (tipo == Tipo.trabalho) await sincronizarEntrega(novoId);
-  if (!context.mounted) return;
-  final item = Dados.i.pegar(novoId);
-  if (item != null) await avisarChoque(context, item);
-  if (tipo == Tipo.trabalho && context.mounted) await mandarResumoFreelas(context, d);
 }
 
 /// Depois de salvar: se bater com outro horário, mostra o alerta piscando.
@@ -425,8 +430,20 @@ Future<void> sincronizarEntrega(String jobId) async {
     if (atual != null) await Dados.i.apagar(tid);
     return;
   }
+  final novo = tarefaDeEntrega(j, atual);
+  if (atual == null ||
+      atual.titulo != novo['titulo'] ||
+      atual.txt('data') != dia ||
+      atual.txt('hora') != novo['hora']) {
+    await Dados.i.salvar(tid, novo);
+  }
+}
+
+/// A tarefa "Entregar: ..." de um trabalho que tem data de entrega.
+Map<String, dynamic> tarefaDeEntrega(Item j, Item? atual) {
+  final dia = j.txt('entrega');
   final hora = j.txt('entregaHora');
-  final novo = {
+  return {
     't': Tipo.tarefa,
     'titulo': 'Entregar: ${j.titulo}${hora.isNotEmpty ? ' até $hora' : ''}',
     'data': dia,
@@ -434,9 +451,6 @@ Future<void> sincronizarEntrega(String jobId) async {
     'semana': iso(segunda(dataDe(dia))),
     'feita': atual?.d['feita'] ?? false,
     'criado': atual?.d['criado'] ?? DateTime.now().millisecondsSinceEpoch,
-    'trabalho': jobId,
+    'trabalho': j.id,
   };
-  if (atual == null || atual.titulo != novo['titulo'] || atual.txt('data') != dia || atual.txt('hora') != hora) {
-    await Dados.i.salvar(tid, novo);
-  }
 }

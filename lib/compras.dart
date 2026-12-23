@@ -352,17 +352,18 @@ String? pedidoDeMercado(String frase) {
 
 /// Coloca itens na lista do mercado (usado também pela barra de falar).
 void adicionarAoMercado(String texto) {
-  final agora = DateTime.now().millisecondsSinceEpoch;
-  var k = 0;
-  for (final nome in separarItens(texto)) {
-    Dados.i.salvar(null, {
-      't': Tipo.mercado,
-      'titulo': nome,
-      'cat': categoriaMercado(nome),
-      'feito': false,
-      'criado': agora + k++,
-    });
+  for (final d in itensDeMercado(texto)) {
+    Dados.i.salvar(null, d);
   }
+}
+
+/// "arroz e feijão" → os registros da lista, já com a seção de cada um.
+List<Map<String, dynamic>> itensDeMercado(String texto) {
+  final agora = DateTime.now().millisecondsSinceEpoch;
+  return [
+    for (final (k, nome) in separarItens(texto).indexed)
+      {'t': Tipo.mercado, 'titulo': nome, 'cat': categoriaMercado(nome), 'feito': false, 'criado': agora + k},
+  ];
 }
 
 EdgeInsets _pad(BuildContext context) {
