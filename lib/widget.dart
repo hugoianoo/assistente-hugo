@@ -465,7 +465,8 @@ class _Linha extends StatelessWidget {
 // As abas ficam como no Chrome: um do lado do outro, rolando para o lado.
 // O X de uma aba oculta a nota (não apaga). As ocultas ficam no botão do topo.
 
-List<Item> notasVisiveis() => Dados.i.doTipo(Tipo.nota).where((n) => n.d['oculta'] != true).toList()..sort(_porOrdem);
+List<Item> notasVisiveis() => ordenarNotas(Dados.i.doTipo(Tipo.nota).where((n) => n.d['oculta'] != true));
+List<Item> ordenarNotas(Iterable<Item> notas) => notas.toList()..sort(_porOrdem);
 List<Item> notasOcultas() => Dados.i.doTipo(Tipo.nota).where((n) => n.d['oculta'] == true).toList()..sort(_porOrdem);
 int _porOrdem(Item a, Item b) => numero(a.d['ordem']).compareTo(numero(b.d['ordem']));
 
@@ -592,6 +593,41 @@ Future<void> verNotasOcultas(BuildContext context, ValueChanged<String> aoMostra
           actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Fechar'))],
         );
       },
+    ),
+  );
+}
+
+/// As notas numa tela do app (no celular, abre pelo widget da tela inicial).
+class TelaNotas extends StatefulWidget {
+  final String? nota;
+  const TelaNotas({super.key, this.nota});
+  @override
+  State<TelaNotas> createState() => _TelaNotasState();
+}
+
+class _TelaNotasState extends State<TelaNotas> {
+  late String? _nota = widget.nota;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('Notas'),
+      actions: [
+        IconButton(
+          tooltip: 'Notas ocultas',
+          icon: const Icon(Icons.visibility_off_outlined, color: Cores.apagado),
+          onPressed: () => verNotasOcultas(context, (id) => setState(() => _nota = id)),
+        ),
+      ],
+    ),
+    body: SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: ListenableBuilder(
+          listenable: Dados.i,
+          builder: (_, _) => _Notas(atual: _nota, aoEscolher: (id) => setState(() => _nota = id)),
+        ),
+      ),
     ),
   );
 }

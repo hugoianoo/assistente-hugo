@@ -20,14 +20,14 @@
    - O campo aceita: link do Waze, link do Google Maps ou endereço escrito.
    - No resumo do WhatsApp para o freelancer: vão os **dois links** (Waze e Google Maps), a pessoa toca e cai na rota.
 
-## Cartão: aviso de duplicados (anotado em 18/12, esperando o "pode")
+## Cartão: aviso de duplicados (feito e publicado)
 7. Ao adicionar compra (+ Compra ou Colar compras), procurar possíveis repetidas: nas compras do cartão e nas Assinaturas.
    - Mostrar a lista lado a lado, como o Windows faz com arquivo repetido.
    - Em cada uma escolher: manter a que já existe, manter a nova, ou manter as duas.
    - Nada é apagado sem ele escolher.
    - Parecida com uma **assinatura**: sempre fica a da assinatura (já vem marcado). Se o app errou e não é assinatura, ele marca "manter as duas". A assinatura nunca é apagada por aqui.
 
-## 8. Tarefas numa lista só (feito no Mac em 18/12; falta publicar)
+## 8. Tarefas numa lista só (feito e publicado na v13)
 - Tirar as setinhas de semana; todas as tarefas numa lista única.
 - Tarefa não feita nunca some nem fica presa numa semana antiga.
 - Sugestão (a confirmar): com data primeiro, por ordem de data; feitas no fim, recolhidas; widget igual.
@@ -36,7 +36,7 @@
 - CORREÇÃO dele: tarefa feita NÃO vai para o fim nem fica escondida. Fica riscada no lugar, na ordem dos dias. (Vale sobre a sugestão acima; sem "Ver feitas".)
 - Ordem final (dele): com data de entrega → fica no dia da entrega. Sem data → vale o dia em que foi adicionada ("como se fosse uma data de agora"), não o fim da semana.
 
-## 9. Comando de voz (feito no Mac em 23/12; falta testar com a voz e publicar)
+## 9. Comando de voz (feito e publicado na v14)
 - "Adicionar trabalho ..." está pondo o nome "Trabalho". O nome tem que ser o que ele falou (sem data, hora, local e valores).
 - Se falar só "adicionar trabalho", abrir com o nome vazio para preencher.
 - Sugestões minhas: avisar quando o microfone falhar; não cortar a frase numa pausa curta.
@@ -45,3 +45,10 @@
 - "Financeiro" = financeiro do trabalho (confirmado).
 - Depois do comando ele fala o NOME e em seguida os campos pelo nome que aparece no formulário, em qualquer ordem. Ex.: "adicionar trabalho aniversário da Júlia, local Âmbar, data dia 25 de dezembro, horário de início 19, horário de término 23, data de entrega dia 30, quanto cobrei 800". Cada campo vai até o próximo nome de campo.
 - A escuta não pode cortar nas pausas entre um campo e outro (frase longa).
+
+## 10. Widget no Android (feito e publicado em 23/12; falta ele testar no celular)
+- Três abas (pedido dele, por ser tela pequena): Tarefas, Trabalhos e Notas.
+- Marcar tarefa no próprio widget; tocar num item abre o app nele; "+" adiciona conforme a aba.
+- Trabalhos: de hoje em diante, só trabalhos (compromissos da agenda pessoal ficaram de fora).
+- Notas abrem no app para escrever (o Android não deixa digitar dentro do widget).
+- Mudanças feitas em outro aparelho chegam em uns 30 minutos, ou na hora ao abrir o app.

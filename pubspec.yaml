@@ -51,6 +51,7 @@ dependencies:
   window_manager: ^0.7.2
   url_launcher: ^6.3.3
   file_selector: ^1.1.0
+  home_widget: ^0.11.0
 
 dev_dependencies:
   flutter_test:

@@ -28,6 +28,7 @@ import 'telas.dart';
 import 'tema.dart';
 import 'voz.dart';
 import 'widget.dart';
+import 'widget_android.dart';
 
 /// true quando o app abre como widget (janelinha no canto da tela).
 bool modoWidget = false;
@@ -94,6 +95,7 @@ class AssistenteApp extends StatelessWidget {
         }
         if (s.data == null) {
           Dados.i.parar();
+          WidgetAndroid.limpar();
           if (modoWidget) return const WidgetSemConta();
           return const TelaLogin();
         }
@@ -150,6 +152,40 @@ class _PrincipalState extends State<Principal> {
     Lembretes.iniciar();
     Cobrancas.iniciar();
     Atualizador.i.verificar();
+    WidgetAndroid.iniciar(_tocouNoWidget);
+  }
+
+  @override
+  void dispose() {
+    WidgetAndroid.parar();
+    super.dispose();
+  }
+
+  /// Toque no widget da tela inicial do Android: abre o app no lugar certo.
+  Future<void> _tocouNoWidget(Uri u) async {
+    if (!mounted) return;
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    final id = u.queryParameters['id'];
+    final aba = switch (u.host) {
+      'nota' => 'notas',
+      'trabalho' => 'trabalhos',
+      'tarefa' => 'tarefas',
+      _ => u.queryParameters['aba'],
+    };
+    final novo = u.host == 'novo';
+    if (aba == 'notas') {
+      final nota = novo ? await novaNota() : id;
+      if (!mounted) return;
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => TelaNotas(nota: nota)));
+      return;
+    }
+    setState(() => _tela = aba == 'trabalhos' ? 'trabalho' : 'tarefas');
+    if (novo) {
+      await editar(context, aba == 'trabalhos' ? Tipo.trabalho : Tipo.tarefa);
+      return;
+    }
+    final item = id == null ? null : Dados.i.pegar(id);
+    if (item != null) abrirItem(context, item);
   }
 
   // Sem "const" de propósito: assim a tela se redesenha quando os dados mudam.

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_fundo">#EB262624</color>
+    <color name="widget_aba">#3A3A37</color>
+    <color name="widget_texto">#F5F4EF</color>
+    <color name="widget_apagado">#A6A49C</color>
+    <color name="widget_destaque">#D97757</color>
+    <color name="widget_verde">#5FC27E</color>
+    <color name="widget_trabalho">#6AA3E8</color>
+    <color name="widget_escuro">#1F1E1D</color>
+    <string name="widget_descricao">Tarefas, trabalhos e notas</string>
+</resources>
